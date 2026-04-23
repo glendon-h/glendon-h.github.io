@@ -1,0 +1,625 @@
+// Main controller. Wires UI events to storage, API, graph, and artifacts.
+
+import {
+  loadState, getState, saveState,
+  setApi, setUser, resetSession, wipeAll,
+  addTranscript, recordMove, setCurrentFocus,
+  upsertNode, addEdge, logHypothesis, proposeExperiment, addMemory,
+  exportJSON, importJSON
+} from "./storage.js";
+import { TRUNKS, trunkById, branchById } from "./taxonomy.js";
+import { MOVES, moveById } from "./moves.js";
+import { buildSystemPrompt, parseOps, DEMO_SCRIPT } from "./paar.js";
+import { callClaude, toMessages } from "./api.js";
+import { renderGraph, renderMiniGraph, graphSVGString } from "./graph.js";
+import {
+  generateNarrative, renderExperimentsList, renderHypothesisList,
+  renderMemoryLog, renderNarrative, markdownToHTML
+} from "./artifacts.js";
+
+const els = {};
+let demoMode = false;
+let demoCursor = 0;
+let sending = false;
+let selectedNodeId = null;
+
+// ── Boot ───────────────────────────────────────────
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+
+function init() {
+  cacheEls();
+  loadState();
+  bindNav();
+  bindWelcome();
+  bindInterview();
+  bindGraph();
+  bindArtifacts();
+  bindSettings();
+  hydrateSettingsForm();
+
+  // Route: default to welcome
+  const state = getState();
+  const hasTranscript = state.transcript.length > 0;
+  switchView(hasTranscript ? "interview" : "welcome");
+  refreshAll();
+  window.addEventListener("resize", debounce(() => {
+    if (currentView === "graph") mountGraph();
+    if (currentView === "interview") mountMiniGraph();
+  }, 120));
+}
+
+function cacheEls() {
+  els.main = document.getElementById("main");
+  els.chat = document.getElementById("chat");
+  els.chatForm = document.getElementById("chat-form");
+  els.chatInput = document.getElementById("chat-input");
+  els.chatStatus = document.getElementById("chat-status");
+  els.miniGraph = document.getElementById("mini-graph");
+  els.currentFocus = document.getElementById("current-focus");
+  els.recentMoves = document.getElementById("recent-moves");
+  els.metaTurns = document.getElementById("meta-turns");
+  els.metaNodes = document.getElementById("meta-nodes");
+  els.metaDemo = document.getElementById("meta-demo");
+  els.metaCross = document.getElementById("meta-cross");
+  els.graph = document.getElementById("graph");
+  els.graphMode = document.getElementById("graph-mode");
+  els.toggleCross = document.getElementById("toggle-crosslinks");
+  els.toggleAspire = document.getElementById("toggle-aspirational");
+  els.nodeDetail = document.getElementById("node-detail");
+  els.narrativeOut = document.getElementById("narrative-out");
+  els.memoryOut = document.getElementById("memory-out");
+  els.experimentsOut = document.getElementById("experiments-out");
+  els.hypothesesOut = document.getElementById("hypotheses-out");
+  els.apiForm = document.getElementById("api-form");
+  els.apiKeyInput = document.getElementById("api-key-input");
+  els.apiModelInput = document.getElementById("api-model-input");
+  els.apiStatus = document.getElementById("api-status");
+  els.userForm = document.getElementById("user-form");
+  els.userNameInput = document.getElementById("user-name-input");
+  els.userStageInput = document.getElementById("user-stage-input");
+  els.importFile = document.getElementById("import-file");
+  els.toast = document.getElementById("toast");
+}
+
+// ── View routing ───────────────────────────────────
+let currentView = "welcome";
+
+function switchView(name) {
+  currentView = name;
+  document.querySelectorAll(".view").forEach(v => {
+    v.hidden = v.dataset.view !== name;
+  });
+  document.querySelectorAll(".navlink").forEach(n => {
+    n.classList.toggle("active", n.dataset.view === name);
+  });
+  if (name === "graph") mountGraph();
+  if (name === "interview") {
+    ensureSessionStarted();
+    renderTranscript();
+    mountMiniGraph();
+    refreshSidePanel();
+  }
+  if (name === "artifacts") refreshArtifacts();
+}
+
+function bindNav() {
+  document.querySelectorAll(".navlink").forEach(n => {
+    n.addEventListener("click", () => switchView(n.dataset.view));
+  });
+}
+
+// ── Welcome ────────────────────────────────────────
+function bindWelcome() {
+  document.querySelectorAll("[data-action]").forEach(el => {
+    el.addEventListener("click", (ev) => {
+      const action = el.dataset.action;
+      handleAction(action, ev, el);
+    });
+  });
+}
+
+function handleAction(action, ev, el) {
+  switch (action) {
+    case "start-session": {
+      const state = getState();
+      demoMode = !state.api.key;
+      if (demoMode) showToast("No API key set — starting in demo mode. Open Settings to use the real interviewer.");
+      switchView("interview");
+      ensureSessionStarted();
+      break;
+    }
+    case "go-settings": switchView("settings"); break;
+    case "demo-mode":
+      demoMode = true;
+      switchView("interview");
+      ensureSessionStarted();
+      break;
+    case "end-session":
+      endSessionAndProduceArtifacts();
+      break;
+    case "reset-session":
+      if (confirm("Reset this session? Graph, transcript, hypotheses, and experiments will be cleared. Settings and API key are kept.")) {
+        resetSession();
+        demoMode = false;
+        demoCursor = 0;
+        refreshAll();
+        showToast("Session reset.");
+      }
+      break;
+    case "go-graph": ev?.preventDefault?.(); switchView("graph"); break;
+    case "regen-narrative": doGenerateNarrative(); break;
+    case "copy-narrative": {
+      const s = getState();
+      if (s.narrative?.markdown) {
+        navigator.clipboard?.writeText(s.narrative.markdown);
+        showToast("Narrative copied.");
+      } else {
+        showToast("Generate a narrative first.");
+      }
+      break;
+    }
+    case "clear-api":
+      ev?.preventDefault?.();
+      setApi({ key: "", model: els.apiModelInput.value });
+      hydrateSettingsForm();
+      showToast("API key cleared.");
+      break;
+    case "export-all": {
+      download("paar-session.json", exportJSON(), "application/json");
+      break;
+    }
+    case "wipe":
+      if (confirm("Wipe everything including your API key? This cannot be undone.")) {
+        wipeAll();
+        demoMode = false;
+        demoCursor = 0;
+        hydrateSettingsForm();
+        refreshAll();
+        switchView("welcome");
+        showToast("All Paar data wiped.");
+      }
+      break;
+    case "export-graph-json": {
+      const s = getState();
+      download("paar-graph.json", JSON.stringify(s.graph, null, 2), "application/json");
+      break;
+    }
+    case "export-graph-svg": {
+      const str = graphSVGString(els.graph);
+      if (str) download("paar-graph.svg", str, "image/svg+xml");
+      else showToast("Render the graph first.");
+      break;
+    }
+  }
+}
+
+// ── Interview ──────────────────────────────────────
+
+function bindInterview() {
+  els.chatForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const text = els.chatInput.value.trim();
+    if (!text || sending) return;
+    els.chatInput.value = "";
+    await handleUserTurn(text);
+  });
+  els.chatInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) {
+      els.chatForm.requestSubmit();
+    }
+  });
+}
+
+function ensureSessionStarted() {
+  const s = getState();
+  if (s.session.startedAt && s.transcript.length > 0) return;
+  s.session.startedAt = Date.now();
+  s.session.opened = true;
+  saveState();
+  // Fire opening paar turn
+  paarSays(
+    s.user.stage === "junior"
+      ? "Let's calibrate. You're early in your career. Tell me: what are the two or three strongest claims you'd make about yourself at work — not the polished version for a recruiter, the real one."
+      : "Let's calibrate. Tell me the two or three strongest claims you'd make about yourself at work — not your resume's version, yours.",
+    [{ op: "memory", text: "Opening calibration turn." }]
+  );
+  renderTranscript();
+  refreshSidePanel();
+}
+
+async function handleUserTurn(text) {
+  sending = true;
+  addTranscript({ role: "user", content: text });
+  renderTranscript();
+  refreshSidePanel();
+  showTyping(true);
+
+  try {
+    let reply, ops;
+    if (demoMode || !getState().api.key) {
+      demoMode = true;
+      ({ reply, ops } = await demoTurn());
+    } else {
+      ({ reply, ops } = await liveTurn());
+    }
+    applyOps(ops || []);
+    paarSays(reply, ops || []);
+    renderTranscript();
+    refreshSidePanel();
+  } catch (err) {
+    console.error(err);
+    paarSays(
+      "I couldn't reach the model. Check your API key in Settings, or switch to demo mode from the welcome screen.\n\nError: " + (err?.message || err),
+      []
+    );
+    renderTranscript();
+  } finally {
+    showTyping(false);
+    sending = false;
+  }
+}
+
+async function liveTurn() {
+  const state = getState();
+  const system = buildSystemPrompt({ user: state.user, state });
+  const messages = toMessages(state.transcript);
+  els.chatStatus.textContent = "Thinking…";
+  const { text } = await callClaude({
+    apiKey: state.api.key,
+    model: state.api.model,
+    system,
+    messages,
+    maxTokens: 1200,
+    temperature: 0.55
+  });
+  els.chatStatus.textContent = "";
+  const { spoken, ops } = parseOps(text);
+  return { reply: spoken, ops, raw: text };
+}
+
+async function demoTurn() {
+  // Simulated latency so the UI still feels paced.
+  await new Promise(r => setTimeout(r, 550));
+  const step = DEMO_SCRIPT[Math.min(demoCursor, DEMO_SCRIPT.length - 1)];
+  demoCursor += 1;
+  return { reply: step.paar, ops: step.ops || [] };
+}
+
+function paarSays(text, ops) {
+  // Store the raw (with ops block) only if ops non-empty, for faithful API replay.
+  const raw = ops && ops.length
+    ? `${text}\n\n\`\`\`json-ops\n${JSON.stringify(ops, null, 2)}\n\`\`\``
+    : text;
+  addTranscript({ role: "paar", content: text, raw });
+}
+
+function showTyping(on) {
+  els.chatStatus.textContent = on ? "Paar is thinking…" : "";
+  let existing = els.chat.querySelector(".msg.typing");
+  if (on && !existing) {
+    const div = document.createElement("div");
+    div.className = "msg paar typing";
+    div.innerHTML = `<div class="bubble">…</div><div class="meta"><span class="who">Paar</span></div>`;
+    els.chat.appendChild(div);
+    els.chat.scrollTop = els.chat.scrollHeight;
+  } else if (!on && existing) {
+    existing.remove();
+  }
+}
+
+function renderTranscript() {
+  const state = getState();
+  els.chat.innerHTML = "";
+  for (const e of state.transcript) {
+    if (e.role === "system") continue;
+    const who = e.role === "paar" ? "Paar" : (state.user.displayName || "You");
+    const div = document.createElement("div");
+    div.className = `msg ${e.role}`;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = e.content;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const whoSpan = document.createElement("span");
+    whoSpan.className = "who";
+    whoSpan.textContent = who;
+    meta.appendChild(whoSpan);
+    if (e.ts) {
+      const t = document.createElement("span");
+      t.textContent = new Date(e.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      meta.appendChild(t);
+    }
+    div.appendChild(bubble);
+    div.appendChild(meta);
+    els.chat.appendChild(div);
+  }
+  els.chat.scrollTop = els.chat.scrollHeight;
+}
+
+function refreshSidePanel() {
+  const s = getState();
+  els.metaTurns.textContent = s.session.turnCount;
+  els.metaNodes.textContent = s.graph.nodes.length;
+  els.metaDemo.textContent = s.graph.nodes.filter(n => n.confidence === "demonstrated").length;
+  els.metaCross.textContent = s.graph.edges.filter(e => (e.kind || "cross") === "cross").length;
+
+  const f = s.session.currentFocus;
+  if (f) {
+    const t = trunkById(f.trunk);
+    const b = f.branch ? branchById(f.branch)?.branch : null;
+    els.currentFocus.classList.remove("muted");
+    els.currentFocus.textContent = `${t?.label || f.trunk}${b ? " · " + b.label : ""}${f.nodeId ? "  ↦ " + f.nodeId : ""}`;
+  } else {
+    els.currentFocus.classList.add("muted");
+    els.currentFocus.textContent = "No focus yet.";
+  }
+
+  els.recentMoves.innerHTML = "";
+  const recent = s.session.moveHistory.slice(-6).reverse();
+  for (const mv of recent) {
+    const li = document.createElement("li");
+    const m = moveById(mv.id);
+    li.innerHTML = `<span class="move-name">${m?.name || mv.id}</span> · ${mv.trunk || "—"}`;
+    els.recentMoves.appendChild(li);
+  }
+  mountMiniGraph();
+}
+
+function mountMiniGraph() {
+  if (!els.miniGraph) return;
+  renderMiniGraph(els.miniGraph, getState());
+}
+
+// ── Applying ops from the model ────────────────────
+function applyOps(ops) {
+  if (!Array.isArray(ops)) return;
+  for (const op of ops) {
+    try {
+      switch (op.op) {
+        case "focus":
+          setCurrentFocus({ trunk: op.trunk, branch: op.branch || null, nodeId: op.nodeId || null });
+          break;
+        case "upsertNode":
+          if (op.node?.id && op.node?.trunk && op.node?.label) upsertNode(op.node);
+          break;
+        case "addEdge":
+          if (op.edge?.source && op.edge?.target) addEdge(op.edge);
+          break;
+        case "move":
+          if (op.id) recordMove({ id: op.id, trunk: op.trunk, branch: op.branch });
+          break;
+        case "logHypothesis":
+          if (op.hypothesis?.text) logHypothesis(op.hypothesis);
+          break;
+        case "proposeExperiment":
+          if (op.experiment?.text) proposeExperiment(op.experiment);
+          break;
+        case "memory":
+          if (op.text) addMemory({ text: op.text });
+          break;
+        default:
+          console.warn("Unknown op:", op);
+      }
+    } catch (e) {
+      console.warn("Failed to apply op:", op, e);
+    }
+  }
+}
+
+// ── End of session → artifacts ─────────────────────
+async function endSessionAndProduceArtifacts() {
+  const s = getState();
+  if (s.transcript.length === 0) {
+    showToast("Nothing to produce yet. Talk to Paar first.");
+    return;
+  }
+  switchView("artifacts");
+  await doGenerateNarrative();
+}
+
+async function doGenerateNarrative() {
+  try {
+    els.narrativeOut.innerHTML = '<p class="muted">Generating…</p>';
+    await generateNarrative({ onStatus: (t) => { els.narrativeOut.innerHTML = `<p class="muted">${t}</p>`; }});
+  } catch (err) {
+    console.error(err);
+    els.narrativeOut.innerHTML = `<p class="muted">Couldn't generate: ${err.message || err}</p>`;
+  }
+  refreshArtifacts();
+}
+
+// ── Graph view ─────────────────────────────────────
+function bindGraph() {
+  els.graphMode?.addEventListener("change", mountGraph);
+  els.toggleCross?.addEventListener("change", mountGraph);
+  els.toggleAspire?.addEventListener("change", mountGraph);
+}
+
+function mountGraph() {
+  if (!window.d3) {
+    els.graph.innerHTML = '<p class="muted" style="padding:16px">Loading graph library…</p>';
+    setTimeout(mountGraph, 120);
+    return;
+  }
+  const s = getState();
+  renderGraph(els.graph, s, {
+    mode: els.graphMode.value,
+    includeCross: els.toggleCross.checked,
+    includeAspirational: els.toggleAspire.checked,
+    onSelect: showNodeDetail
+  });
+  if (selectedNodeId) {
+    const n = s.graph.nodes.find(x => x.id === selectedNodeId);
+    if (n) showNodeDetail(n);
+  }
+}
+
+function showNodeDetail(d) {
+  selectedNodeId = d.id;
+  const s = getState();
+  const node = s.graph.nodes.find(n => n.id === d.id);
+  const trunk = trunkById(d.trunk);
+
+  if (!node && d.kind === "trunk") {
+    els.nodeDetail.innerHTML = `
+      <h3>${escape(trunk?.label || d.label)}</h3>
+      <p class="muted">${escape(trunk?.blurb || "")}</p>
+      <p class="muted">No probed leaves in this trunk yet.</p>`;
+    return;
+  }
+  if (!node && d.kind === "branch") {
+    const leaves = s.graph.nodes.filter(n => n.branch === d.id);
+    els.nodeDetail.innerHTML = `
+      <h3>${escape(d.label)}</h3>
+      <p class="muted">Major branch under ${escape(trunk?.label || "")}.</p>
+      <h4>Leaves (${leaves.length})</h4>
+      <ul>${leaves.map(l => `<li>${escape(l.label)} — <span class="muted">${escape(l.confidence)}</span></li>`).join("") || "<li class='muted'>None yet.</li>"}</ul>`;
+    return;
+  }
+  if (!node) {
+    els.nodeDetail.innerHTML = `<h3>${escape(d.label)}</h3>`;
+    return;
+  }
+
+  const branch = node.branch ? branchById(node.branch)?.branch : null;
+  const cIdKey = node.confidence === "needs_evidence" ? "needs" :
+                 node.confidence === "low" ? "low" :
+                 node.confidence === "inferred" ? "inferred" :
+                 node.confidence === "demonstrated" ? "demonstrated" : "aspirational";
+
+  const crossLinks = s.graph.edges.filter(e => e.source === node.id || e.target === node.id);
+
+  els.nodeDetail.innerHTML = `
+    <h3>${escape(node.label)}</h3>
+    <p>
+      <span class="pill ${cIdKey}">${escape(confidenceText(node.confidence))}</span>
+      <span class="pill">${escape(trunk?.label || node.trunk)}</span>
+      ${branch ? `<span class="pill">${escape(branch.label)}</span>` : ""}
+      ${node.isAspirational ? `<span class="pill aspirational">aspirational</span>` : ""}
+    </p>
+    <h4>Demonstrated instance</h4>
+    <ul>${(node.legs?.demonstrated || []).map(x => `<li>${escape(x)}</li>`).join("") || "<li class='muted'>None extracted.</li>"}</ul>
+    <h4>Honest limitation</h4>
+    <ul>${(node.legs?.limitation || []).map(x => `<li>${escape(x)}</li>`).join("") || "<li class='muted'>None extracted.</li>"}</ul>
+    <h4>External reference point</h4>
+    <ul>${(node.legs?.external || []).map(x => `<li>${escape(x)}</li>`).join("") || "<li class='muted'>None extracted.</li>"}</ul>
+    <h4>Cross-links</h4>
+    <ul>${crossLinks.length ? crossLinks.map(e => {
+      const otherId = e.source === node.id ? e.target : e.source;
+      const other = s.graph.nodes.find(n => n.id === otherId);
+      return `<li>${escape(other?.label || otherId)}${e.note ? ` — <span class="muted">${escape(e.note)}</span>` : ""}</li>`;
+    }).join("") : "<li class='muted'>None yet.</li>"}</ul>
+    <h4>Evidence source</h4>
+    <p class="muted">${(node.evidenceSources || ["interview"]).join(", ")}</p>
+  `;
+}
+
+function confidenceText(c) {
+  return {
+    demonstrated: "demonstrated · 3 legs",
+    inferred: "inferred · 2 legs",
+    low: "low confidence · 1 leg",
+    needs_evidence: "needs more evidence",
+    aspirational: "aspirational"
+  }[c] || c;
+}
+
+// ── Artifacts view ─────────────────────────────────
+function bindArtifacts() {
+  // Bound generically via handleAction (data-action buttons).
+}
+function refreshArtifacts() {
+  const s = getState();
+  renderExperimentsList(els.experimentsOut, s);
+  renderHypothesisList(els.hypothesesOut, s);
+  renderMemoryLog(els.memoryOut, s);
+  if (s.narrative?.markdown) renderNarrative(els.narrativeOut, s);
+}
+
+// ── Settings ───────────────────────────────────────
+function bindSettings() {
+  els.apiForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const key = els.apiKeyInput.value.trim();
+    const model = els.apiModelInput.value;
+    setApi({ key, model });
+    hydrateSettingsForm();
+    showToast(key ? "API key saved locally." : "API key cleared.");
+  });
+  els.userForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    setUser({
+      displayName: els.userNameInput.value.trim(),
+      stage: els.userStageInput.value
+    });
+    showToast("Profile saved.");
+    refreshSidePanel();
+  });
+  els.importFile.addEventListener("change", async (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    try {
+      const text = await f.text();
+      importJSON(text);
+      hydrateSettingsForm();
+      refreshAll();
+      showToast("Session imported.");
+    } catch (err) {
+      showToast("Import failed: " + err.message);
+    }
+    ev.target.value = "";
+  });
+}
+
+function hydrateSettingsForm() {
+  const s = getState();
+  els.apiKeyInput.value = s.api.key ? "•".repeat(Math.min(s.api.key.length, 24)) : "";
+  els.apiKeyInput.placeholder = s.api.key ? "(saved — paste to replace)" : "sk-ant-...";
+  els.apiKeyInput.addEventListener("focus", () => { if (s.api.key && els.apiKeyInput.value.startsWith("•")) els.apiKeyInput.value = ""; }, { once: true });
+  els.apiModelInput.value = s.api.model || "claude-sonnet-4-6";
+  els.apiStatus.textContent = s.api.key
+    ? "Key saved on this device. Browser → Anthropic directly. No server."
+    : "No key set. Paar will run in demo mode.";
+  els.userNameInput.value = s.user.displayName || "";
+  els.userStageInput.value = s.user.stage || "mid";
+}
+
+// ── Refresh everything ─────────────────────────────
+function refreshAll() {
+  const s = getState();
+  els.metaTurns && (els.metaTurns.textContent = s.session.turnCount);
+  els.metaNodes && (els.metaNodes.textContent = s.graph.nodes.length);
+  els.metaDemo && (els.metaDemo.textContent = s.graph.nodes.filter(n => n.confidence === "demonstrated").length);
+  els.metaCross && (els.metaCross.textContent = s.graph.edges.length);
+  if (currentView === "interview") { renderTranscript(); refreshSidePanel(); }
+  if (currentView === "graph") mountGraph();
+  if (currentView === "artifacts") refreshArtifacts();
+}
+
+// ── Utilities ──────────────────────────────────────
+function showToast(msg, ms = 2200) {
+  els.toast.textContent = msg;
+  els.toast.hidden = false;
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { els.toast.hidden = true; }, ms);
+}
+function escape(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function debounce(fn, ms) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+function download(name, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}

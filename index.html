@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paar — a Socratic expertise map</title>
+  <meta name="description" content="Paar is a Socratic interview tool that maps you as a combinatorial bundle of aptitudes, skills, knowledge, work styles, interests, and context-fit — not a role." />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js" defer></script>
+  <script type="module" src="js/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <span class="brand-name">Paar</span>
+      <span class="brand-tag">a Socratic expertise map</span>
+    </div>
+    <nav class="topnav">
+      <button class="navlink" data-view="welcome">About</button>
+      <button class="navlink" data-view="interview">Interview</button>
+      <button class="navlink" data-view="graph">Graph</button>
+      <button class="navlink" data-view="artifacts">Artifacts</button>
+      <button class="navlink" data-view="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <!-- Welcome / About -->
+    <section class="view view-welcome" data-view="welcome">
+      <div class="welcome-hero">
+        <h1>You are not your job title.</h1>
+        <p class="lede">
+          Paar is a Socratic interview that maps you as a
+          <em>combinatorial bundle</em> of aptitudes, skills, knowledge, work styles,
+          interests, and context-fit &mdash; not a role.
+        </p>
+        <p>
+          The interviewer refuses to flatter. It rotates through nine sobering moves,
+          cross-references your earlier answers, and treats refusal as signal rather than
+          failure. The output is a structured, visual, evidence-aware map of who you
+          actually are.
+        </p>
+        <div class="cta-row">
+          <button class="btn primary" data-action="start-session">Start a session</button>
+          <button class="btn ghost" data-action="go-settings">Set API key</button>
+          <button class="btn ghost" data-action="demo-mode">Try demo mode</button>
+        </div>
+        <p class="fineprint">
+          V1 runs entirely in your browser. Your transcript, graph, and API key are stored
+          in <code>localStorage</code> and never leave the device except to call the
+          Anthropic API directly. No server, no analytics.
+        </p>
+      </div>
+
+      <div class="welcome-grid">
+        <article class="card">
+          <h3>The nine sobering moves</h3>
+          <ol class="moves-list">
+            <li><b>Comparison.</b> Name three people better than you at this.</li>
+            <li><b>Evidence.</b> The last time this was tested, not practiced.</li>
+            <li><b>Falsifiability.</b> What would a skeptic point to?</li>
+            <li><b>Avoidance.</b> The skill you keep saying you'll develop.</li>
+            <li><b>Obsolescence.</b> When did you last do this in a real setting?</li>
+            <li><b>Transferability.</b> Say it in another industry's vocabulary.</li>
+            <li><b>Origin.</b> When did you decide you were good at this?</li>
+            <li><b>Cost.</b> What have you given up for this?</li>
+            <li><b>Contradiction.</b> Earlier you said X&mdash;and also Y.</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>The six trunks</h3>
+          <ul class="trunks-list">
+            <li><b>Abilities</b> &mdash; natural capacities</li>
+            <li><b>Skills</b> &mdash; learned craft</li>
+            <li><b>Knowledge</b> &mdash; content expertise</li>
+            <li><b>Work Styles</b> &mdash; how you operate</li>
+            <li><b>Interests / Pulls</b> &mdash; what you move toward</li>
+            <li><b>Contexts Where You Thrive</b></li>
+          </ul>
+          <p class="footnote">Adapted from O*NET, extended with context-fit.</p>
+        </article>
+        <article class="card">
+          <h3>The three-leg stopping rule</h3>
+          <p>A node is sufficiently probed when Paar has extracted:</p>
+          <ul>
+            <li>one concrete demonstrated instance</li>
+            <li>one honest limitation</li>
+            <li>one external reference point</li>
+          </ul>
+          <p class="footnote">
+            All three &rarr; <b>demonstrated</b>. Two &rarr; inferred. One &rarr;
+            low-confidence. Zero or refusal &rarr; needs more evidence.
+          </p>
+        </article>
+        <article class="card">
+          <h3>What Paar is not</h3>
+          <ul>
+            <li>Not a coach &mdash; not loyal to your story.</li>
+            <li>Not a therapist &mdash; not loyal to your mood.</li>
+            <li>Not an assessment &mdash; not loyal to a benchmark.</li>
+            <li>Not a game &mdash; no points, levels, or streaks.</li>
+            <li>Not a matcher &mdash; V1 is one-sided articulation only.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interview -->
+    <section class="view view-interview" data-view="interview" hidden>
+      <div class="interview-layout">
+        <aside class="interview-side">
+          <div class="side-block">
+            <h4>Session</h4>
+            <div id="session-meta" class="session-meta">
+              <div><span>Turns</span><b id="meta-turns">0</b></div>
+              <div><span>Nodes</span><b id="meta-nodes">0</b></div>
+              <div><span>Demonstrated</span><b id="meta-demo">0</b></div>
+              <div><span>Cross-links</span><b id="meta-cross">0</b></div>
+            </div>
+          </div>
+          <div class="side-block">
+            <h4>Current focus</h4>
+            <div id="current-focus" class="current-focus muted">No focus yet.</div>
+          </div>
+          <div class="side-block">
+            <h4>Recent moves</h4>
+            <ul id="recent-moves" class="recent-moves"></ul>
+          </div>
+          <div class="side-block">
+            <h4>Mini-graph</h4>
+            <div id="mini-graph" class="mini-graph"></div>
+            <p class="footnote">
+              Intentionally fuzzy mid-interview. Resolution sharpens at end-of-session.
+            </p>
+          </div>
+          <div class="side-block">
+            <button class="btn small" data-action="end-session">End session &amp; produce artifacts</button>
+            <button class="btn small ghost" data-action="reset-session">Reset everything</button>
+          </div>
+        </aside>
+
+        <div class="interview-main">
+          <div id="chat" class="chat" aria-live="polite"></div>
+          <form id="chat-form" class="chat-form" autocomplete="off">
+            <textarea id="chat-input" rows="3" placeholder="Your answer. Unpolished is better." required></textarea>
+            <div class="chat-controls">
+              <span id="chat-status" class="chat-status muted"></span>
+              <button class="btn primary" type="submit">Send</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Graph -->
+    <section class="view view-graph" data-view="graph" hidden>
+      <div class="graph-toolbar">
+        <div class="toolbar-group">
+          <label>View
+            <select id="graph-mode">
+              <option value="tree">Default (trunk expansion)</option>
+              <option value="force">Power view (full graph)</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="toggle-crosslinks" checked /> Cross-links</label>
+          <label><input type="checkbox" id="toggle-aspirational" checked /> Aspirational</label>
+        </div>
+        <div class="toolbar-group">
+          <button class="btn small" data-action="export-graph-json">Export JSON</button>
+          <button class="btn small" data-action="export-graph-svg">Export SVG</button>
+        </div>
+      </div>
+      <div class="graph-layout">
+        <div id="graph" class="graph"></div>
+        <aside id="node-detail" class="node-detail">
+          <p class="muted">Select a node to see evidence, limitations, and cross-links.</p>
+        </aside>
+      </div>
+      <div class="legend">
+        <div><span class="chip solid"></span>Demonstrated (3 legs)</div>
+        <div><span class="chip faded"></span>Inferred (2 legs)</div>
+        <div><span class="chip dashed"></span>Low confidence (1 leg)</div>
+        <div><span class="chip empty"></span>Needs more evidence</div>
+        <div><span class="chip aspirational"></span>Aspirational</div>
+        <div><span class="chip cross"></span>Cross-link</div>
+      </div>
+    </section>
+
+    <!-- Artifacts -->
+    <section class="view view-artifacts" data-view="artifacts" hidden>
+      <div class="artifacts-grid">
+        <article class="artifact">
+          <h2>1. The skill graph</h2>
+          <p class="muted">Interactive map. <a href="#" data-action="go-graph">Open graph &rarr;</a></p>
+        </article>
+        <article class="artifact">
+          <h2>2. Written narrative</h2>
+          <div class="artifact-actions">
+            <button class="btn small" data-action="regen-narrative">Regenerate</button>
+            <button class="btn small ghost" data-action="copy-narrative">Copy</button>
+          </div>
+          <div id="narrative-out" class="artifact-body">
+            <p class="muted">
+              A prose articulation of you as a bundle &mdash; themes, cross-cutting
+              observations, the shape of the combination. Regenerate after a session.
+            </p>
+          </div>
+        </article>
+        <article class="artifact">
+          <h2>3. Interviewer's memory &amp; notes</h2>
+          <div id="memory-out" class="artifact-body">
+            <p class="muted">Paar's running record. Functional, not decorative.</p>
+          </div>
+        </article>
+        <article class="artifact">
+          <h2>4. Experiments &amp; probes</h2>
+          <p class="artifact-lede">
+            Concrete actions to upgrade inferred nodes to demonstrated, or to test whether
+            aspirational branches are real.
+          </p>
+          <ul id="experiments-out" class="experiments-list"></ul>
+        </article>
+        <article class="artifact">
+          <h2>5. Hypothesis log</h2>
+          <p class="artifact-lede">
+            Things Paar suspected but couldn't confirm, contradictions it noticed, tensions
+            flagged, refusals encountered.
+          </p>
+          <ul id="hypotheses-out" class="hypothesis-list"></ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="view view-settings" data-view="settings" hidden>
+      <div class="settings-wrap">
+        <h2>Settings</h2>
+
+        <section class="settings-block">
+          <h3>Anthropic API key</h3>
+          <p class="muted">
+            Paar calls the Anthropic API directly from your browser using this key. The key
+            stays in <code>localStorage</code> on this device. Create one at
+            <code>console.anthropic.com</code>.
+          </p>
+          <form id="api-form" class="row">
+            <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off" />
+            <select id="api-model-input">
+              <option value="claude-sonnet-4-6">Sonnet 4.6 (recommended)</option>
+              <option value="claude-opus-4-7">Opus 4.7 (deeper, slower)</option>
+              <option value="claude-haiku-4-5-20251001">Haiku 4.5 (fastest)</option>
+            </select>
+            <button class="btn primary" type="submit">Save</button>
+            <button class="btn ghost" type="button" data-action="clear-api">Clear</button>
+          </form>
+          <p id="api-status" class="muted"></p>
+        </section>
+
+        <section class="settings-block">
+          <h3>You</h3>
+          <form id="user-form" class="row">
+            <input type="text" id="user-name-input" placeholder="Display name (optional)" />
+            <select id="user-stage-input">
+              <option value="mid">Mid-career (5&ndash;15 yrs)</option>
+              <option value="junior">Junior (0&ndash;5 yrs)</option>
+            </select>
+            <button class="btn primary" type="submit">Save</button>
+          </form>
+          <p class="footnote">
+            Stage shifts the output emphasis, not the interview itself.
+          </p>
+        </section>
+
+        <section class="settings-block">
+          <h3>Data</h3>
+          <div class="row">
+            <button class="btn small" data-action="export-all">Export session (JSON)</button>
+            <label class="btn small ghost">
+              Import session<input type="file" id="import-file" accept="application/json" hidden />
+            </label>
+            <button class="btn small danger" data-action="wipe">Wipe everything</button>
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <h3>Who is Paar?</h3>
+          <p class="muted">
+            Paar is short for Paarthurnax &mdash; a small Easter egg, not required for use.
+            Paar has no backstory, no lived experience, no fictional history. It is a role,
+            not a character. If you ask it about itself, it will deflect back to you.
+          </p>
+        </section>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>

@@ -221,13 +221,115 @@ em { color: var(--ink); font-style: italic; }
 /* SVG graph */
 .graph svg { width: 100%; height: 100%; display: block; cursor: grab; }
 .graph svg:active { cursor: grabbing; }
-.gnode circle { stroke: var(--line-2); stroke-width: 1.5px; transition: stroke 120ms; cursor: pointer; }
-.gnode.selected circle { stroke: #fff; stroke-width: 2.5px; }
-.gnode text { fill: var(--ink); font-size: 11px; pointer-events: none; font-family: var(--sans); }
-.gnode.trunk text { font-weight: 600; font-size: 13px; }
-.gnode.dim { opacity: 0.35; }
-.glink { stroke: var(--line-2); stroke-opacity: 0.7; }
-.glink.cross { stroke: var(--cross); stroke-opacity: 0.85; }
+
+/* ── Cinematic graph visuals ────────────────────── */
+.paar-graph { font-family: var(--sans); }
+
+/* Halo pulses behind trunks */
+@keyframes halo-pulse-1 {
+  0%, 100% { transform: scale(1);    opacity: 0.55; }
+  50%      { transform: scale(1.18); opacity: 0.85; }
+}
+@keyframes halo-pulse-2 {
+  0%, 100% { transform: scale(1);    opacity: 0.6; }
+  50%      { transform: scale(1.22); opacity: 0.9; }
+}
+@keyframes halo-pulse-3 {
+  0%, 100% { transform: scale(1);    opacity: 0.65; }
+  50%      { transform: scale(1.28); opacity: 0.95; }
+}
+.halo-group circle.halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  mix-blend-mode: screen;
+}
+.halo-group circle.halo-1 { animation: halo-pulse-1 6.5s ease-in-out infinite; }
+.halo-group circle.halo-2 { animation: halo-pulse-2 5.5s ease-in-out infinite; animation-delay: -1.8s; }
+.halo-group circle.halo-3 { animation: halo-pulse-3 4.2s ease-in-out infinite; animation-delay: -3.1s; }
+
+/* Node entrance — stagger via animation-delay set inline */
+@keyframes gnode-entrance {
+  from { opacity: 0; transform: scale(0.2); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.gnode {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gnode-entrance 720ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 200ms;
+}
+
+/* Labels: always-on for trunks; hidden for leaves unless hot/selected */
+.paar-graph text.label {
+  fill: #cbd0db;
+  font-size: 11px;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke fill;
+  stroke: rgba(10, 12, 15, 0.85);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.paar-graph text.trunk-label { fill: #fff; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; }
+.paar-graph text.branch-label { fill: #d9dee6; font-size: 11.5px; opacity: 0; transition: opacity 180ms; }
+.paar-graph text.leaf-label   { fill: #c2c7d1; font-size: 10.5px; opacity: 0;  transition: opacity 180ms; }
+
+.gnode-anchor.hot .branch-label,
+.gnode-anchor.hot .leaf-label,
+.gnode-anchor.neighbor .leaf-label,
+.gnode-anchor.selected .leaf-label,
+.gnode-anchor.selected .branch-label,
+.gnode-anchor.branch:not(.dim) .branch-label {
+  opacity: 1;
+}
+
+/* Aspirational nodes breathe */
+@keyframes aspire-breathe {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+.gnode.aspirational .core {
+  animation: aspire-breathe 2.8s ease-in-out infinite;
+}
+
+/* Demonstrated leaves have a soft pulse */
+@keyframes demo-pulse {
+  0%, 100% { filter: url(#glow) brightness(1); }
+  50%      { filter: url(#glow) brightness(1.35); }
+}
+.gnode.conf-demonstrated .core.demo {
+  animation: demo-pulse 3.4s ease-in-out infinite;
+}
+
+/* Hover + selected: scale and lift */
+.gnode-anchor { cursor: pointer; }
+.gnode-anchor.hot .gnode       { transform: scale(1.28); }
+.gnode-anchor.selected .gnode  { transform: scale(1.35); }
+.gnode-anchor.neighbor .gnode  { transform: scale(1.08); }
+.gnode-anchor.dim              { opacity: 0.18; transition: opacity 250ms; }
+.gnode-anchor:not(.dim)        { opacity: 1; transition: opacity 250ms; }
+
+/* Links */
+.glink.parent { transition: stroke-opacity 220ms, stroke-width 220ms; }
+.glink.cross  { transition: stroke-opacity 220ms, stroke-width 220ms, filter 220ms; }
+.glink.dim    { stroke-opacity: 0.08 !important; }
+.glink.cross.hot {
+  stroke-width: 2.6;
+  stroke-opacity: 1;
+}
+
+/* Cross-link animated dash flow (layered under the glow particles) */
+@keyframes dash-flow {
+  to { stroke-dashoffset: -28; }
+}
+.glink.cross {
+  stroke-dasharray: 6 8;
+  stroke-dashoffset: 0;
+  animation: dash-flow 2.4s linear infinite;
+}
+
+/* Selected trunk: ring emphasis */
+.gnode-anchor.trunk.selected .core { stroke-opacity: 0.55; stroke-width: 2; }
 
 /* ── Artifacts ────────────────────────────────────── */
 .artifacts-grid { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }

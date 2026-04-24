@@ -22,6 +22,7 @@ let demoMode = false;
 let demoCursor = 0;
 let sending = false;
 let selectedNodeId = null;
+let currentView = "welcome";
 
 // ── Boot ───────────────────────────────────────────
 if (document.readyState === "loading") {
@@ -86,7 +87,6 @@ function cacheEls() {
 }
 
 // ── View routing ───────────────────────────────────
-let currentView = "welcome";
 
 function switchView(name) {
   currentView = name;

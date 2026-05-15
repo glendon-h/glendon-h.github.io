@@ -6,6 +6,9 @@ const { parseOps } = require("./engine/parse");
 const { normalizeState, toMessages } = require("./engine/state");
 const { applyOpsToState } = require("./engine/apply");
 const { writeRun, listRuns, readRun } = require("./engine/run-log");
+const { deriveScribeView } = require("./engine/views");
+const { runScribe } = require("./engine/scribe");
+const { buildTick, mergeOps, persistTick } = require("./engine/tick");
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
@@ -17,6 +20,7 @@ const OPENCODE_GO_MIN_MAX_TOKENS = Number(process.env.OPENCODE_GO_MIN_MAX_TOKENS
 const STREAM_REASONING = process.env.PAAR_STREAM_REASONING === "1";
 const LOG_REASONING = process.env.PAAR_LOG_REASONING === "1" || STREAM_REASONING;
 const TRACE_DIR = path.join(ROOT, ".paar-traces");
+const SCRIBE_ENABLED = process.env.PAAR_SCRIBE_ENABLED === "1";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -157,7 +161,30 @@ async function handleEngineTurn(req, res) {
   try {
     const providerResult = await callProviderForEngine(request, provider);
     const parse = parseOps(providerResult.text);
-    const applied = applyOpsToState(stateBefore, parse.ops);
+    let opsToApply = parse.ops;
+    let scribeResult = null;
+    let mergeResult = null;
+    const tick = buildTick({ userMessage: message, state: stateBefore });
+
+    if (SCRIBE_ENABLED) {
+      try {
+        const scribeView = deriveScribeView(stateBefore, {
+          user: message,
+          paar: parse.spoken
+        });
+        scribeResult = await runScribe(scribeView, {
+          providerCall: async (req) => callProviderForEngine(req, provider),
+          model
+        });
+        mergeResult = mergeOps(parse.ops, scribeResult.ops);
+        opsToApply = mergeResult.ops;
+      } catch (scribeErr) {
+        console.warn("Scribe run failed, falling back to legacy ops:", scribeErr.message);
+        scribeResult = { error: scribeErr.message };
+      }
+    }
+
+    const applied = applyOpsToState(stateBefore, opsToApply);
     const stateAfter = applied.state;
     stateAfter.transcript.push({
       role: "paar",
@@ -165,6 +192,14 @@ async function handleEngineTurn(req, res) {
       raw: providerResult.text,
       ts: Date.now()
     });
+
+    tick.paarText = parse.spoken;
+    tick.legacyOps = parse.ops;
+    tick.scribe = scribeResult;
+    tick.merge = mergeResult;
+    tick.applied = applied.applied;
+    tick.rejected = applied.rejected;
+    await persistTick(tick).catch(err => console.warn("Tick persist failed:", err.message));
 
     const run = await writeRun({
       provider: provider.id,

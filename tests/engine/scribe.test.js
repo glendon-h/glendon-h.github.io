@@ -121,3 +121,36 @@ function toolCallsToOpsDetailed(calls) {
   const { toolCallsToOpsDetailed: fn } = require("../../engine/scribe");
   return fn(calls);
 }
+
+test("runScribe builds a request, calls provider, returns ops and rawToolCalls", async () => {
+  const { runScribe } = require("../../engine/scribe");
+  const fakeProvider = async (request) => {
+    assert.ok(Array.isArray(request.tools));
+    assert.equal(request.tool_choice, "auto");
+    assert.ok(request.messages[0].content.includes("latest exchange"));
+    return {
+      toolCalls: [{
+        type: "function",
+        function: {
+          name: "upsert_node",
+          arguments: JSON.stringify({
+            trunk: "skills",
+            branch: "skills.design",
+            label: "Tunnel vision",
+            evidence: [{ leg: "limitation", summary: "x", source: "user_claim" }]
+          })
+        }
+      }]
+    };
+  };
+  const scribeView = {
+    lastExchange: { user: "I overbuild", paar: "Tell me more." },
+    existingNodeIndex: [],
+    taxonomy: { trunks: [] },
+    openHypotheses: []
+  };
+  const result = await runScribe(scribeView, { providerCall: fakeProvider, model: "test-model" });
+  assert.equal(result.ops.length, 1);
+  assert.equal(result.ops[0].node.trunk, "skills");
+  assert.equal(result.rawToolCalls.length, 1);
+});

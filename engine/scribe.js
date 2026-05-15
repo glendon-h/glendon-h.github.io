@@ -101,3 +101,76 @@ function translateNoteMemory(args) {
 }
 
 module.exports = { toolCallsToOps, toolCallsToOpsDetailed };
+
+const { buildScribeTools } = require("./schemas");
+
+async function runScribe(scribeView, { providerCall, model, maxTokens = 1500, temperature = 0.3 }) {
+  const tools = buildScribeTools();
+  const system = buildScribeSystem();
+  const userPayload = buildScribeUserMessage(scribeView);
+
+  const result = await providerCall({
+    model,
+    system,
+    messages: [{ role: "user", content: userPayload }],
+    tools,
+    tool_choice: "auto",
+    max_tokens: maxTokens,
+    temperature
+  });
+
+  const rawToolCalls = result.toolCalls || [];
+  const { ops, errors } = toolCallsToOpsDetailed(rawToolCalls);
+  return {
+    ops,
+    errors,
+    rawToolCalls,
+    model: result.model,
+    usage: result.usage || null,
+    latencyMs: result.latencyMs || null,
+    reasoningText: result.reasoningText || ""
+  };
+}
+
+function buildScribeSystem() {
+  return [
+    "You are the Scribe. You read the latest exchange in a Paar interview and emit typed tool calls that update the skill graph, hypotheses, experiments, and cross-session memory.",
+    "Voice rules do not apply to you — you produce no prose for the user. You only emit tool calls.",
+    "Each trunk represents a different KIND of thing. Misfiling a node into the wrong trunk breaks the combinatorial thesis. Re-read the tool descriptions if unsure.",
+    "Use ids from existing_node_index when updating; omit id when creating.",
+    "If the exchange does not warrant any updates, emit no tool calls."
+  ].join("\n\n");
+}
+
+function buildScribeUserMessage(view) {
+  const idx = (view.existingNodeIndex || [])
+    .map(n => `- ${n.id} [${n.trunk}/${n.branch || "?"}]: ${n.label}`)
+    .join("\n") || "(none yet)";
+  const hyp = (view.openHypotheses || [])
+    .map(h => `- (${h.type}) ${h.text}`)
+    .join("\n") || "(none)";
+  const trunks = (view.taxonomy?.trunks || [])
+    .map(t => `${t.id}: ${t.branches.join(", ")}`)
+    .join("\n");
+
+  return [
+    "latest exchange:",
+    `USER: ${view.lastExchange?.user || ""}`,
+    `PAAR: ${view.lastExchange?.paar || ""}`,
+    "",
+    "Taxonomy (trunk: branches):",
+    trunks,
+    "",
+    "Existing node index:",
+    idx,
+    "",
+    "Open hypotheses:",
+    hyp,
+    "",
+    "Analyze the latest exchange and emit tool calls for any nodes, edges, hypotheses, experiments, or memory notes warranted. Use existing node ids when updating."
+  ].join("\n");
+}
+
+module.exports.runScribe = runScribe;
+module.exports.buildScribeSystem = buildScribeSystem;
+module.exports.buildScribeUserMessage = buildScribeUserMessage;

@@ -29,6 +29,13 @@ function applyOpsToState(inputState, ops = []) {
         }
         case "addEdge":
           if (!op.edge?.source || !op.edge?.target) throw new Error("missing edge source or target");
+          if (op.edge.kind === "cross_trunk") {
+            const src = state.graph.nodes.find(n => n.id === op.edge.source);
+            const tgt = state.graph.nodes.find(n => n.id === op.edge.target);
+            if (src && tgt && src.trunk === tgt.trunk) {
+              throw new Error("cross_trunk edge requires source and target in different trunks");
+            }
+          }
           addEdge(state, op.edge);
           applied.push(op);
           break;
@@ -50,6 +57,7 @@ function applyOpsToState(inputState, ops = []) {
             type: op.hypothesis.type || "suspicion",
             text: op.hypothesis.text,
             evidence: op.hypothesis.evidence || "",
+            targetNodeIds: op.hypothesis.targetNodeIds || [],
             ts: Date.now()
           });
           applied.push(op);
@@ -61,13 +69,14 @@ function applyOpsToState(inputState, ops = []) {
             text: op.experiment.text,
             targetNodeId: op.experiment.targetNodeId || null,
             status: op.experiment.status || "proposed",
+            timeHorizon: op.experiment.timeHorizon || null,
             ts: Date.now()
           });
           applied.push(op);
           break;
         case "memory":
           if (!op.text) throw new Error("missing memory text");
-          state.memory.push({ ts: Date.now(), text: op.text, nodeRef: op.nodeRef || null });
+          state.memory.push({ ts: Date.now(), text: op.text, nodeRef: op.nodeRef || null, kind: op.kind || null });
           applied.push(op);
           break;
         default:

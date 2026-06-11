@@ -10,8 +10,8 @@ function defaultState() {
     version: SCHEMA_VERSION,
     user: { displayName: "", stage: "mid" },
     local: {
-      provider: "opencode-go",
-      model: "glm-5.1",
+      provider: "anthropic",
+      model: "",
       streamReasoning: true,
       logReasoning: true,
       minOutputTokens: 5000,

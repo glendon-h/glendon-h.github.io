@@ -678,16 +678,25 @@ function readLocalConfigForm() {
 
 function buildLocalCommand(state) {
   const config = state.local || {};
+  const provider = config.provider || "anthropic";
   const lines = [
     "cd C:\\Users\\GlendonHass\\workspace\\claude\\paar",
-    `$env:PAAR_PROVIDER = "${config.provider || "opencode-go"}"`,
-    `$env:OPENCODE_GO_API_KEY = "paste-your-key-here"`,
-    `$env:OPENCODE_GO_MIN_MAX_TOKENS = "${config.minOutputTokens || 5000}"`,
+    `$env:PAAR_PROVIDER = "${provider}"`
+  ];
+  if (provider === "anthropic") {
+    lines.push(`$env:ANTHROPIC_API_KEY = "paste-your-key-here"`);
+  } else {
+    lines.push(
+      `$env:OPENCODE_GO_API_KEY = "paste-your-key-here"`,
+      `$env:OPENCODE_GO_MIN_MAX_TOKENS = "${config.minOutputTokens || 5000}"`
+    );
+  }
+  lines.push(
     `$env:PAAR_PROVIDER_TIMEOUT_MS = "${config.timeoutMs || 60000}"`,
     `$env:PAAR_STREAM_REASONING = "${config.streamReasoning ? "1" : "0"}"`,
     `$env:PAAR_LOG_REASONING = "${config.logReasoning ? "1" : "0"}"`,
     "npm start"
-  ];
+  );
   return lines.join("\n");
 }
 

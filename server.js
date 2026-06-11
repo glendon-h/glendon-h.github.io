@@ -9,14 +9,11 @@ const { writeRun, listRuns, readRun } = require("./engine/run-log");
 const { deriveScribeView } = require("./engine/views");
 const { runScribe } = require("./engine/scribe");
 const { buildTick, mergeOps, persistTick } = require("./engine/tick");
+const { resolveProvider, resolveModel } = require("./providers");
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-const OPENCODE_GO_ENDPOINT = "https://opencode.ai/zen/go/v1/chat/completions";
-const DEFAULT_OPENCODE_GO_MODEL = "glm-5.1";
-const PROVIDER_TIMEOUT_MS = Number(process.env.PAAR_PROVIDER_TIMEOUT_MS || 60000);
-const OPENCODE_GO_MIN_MAX_TOKENS = Number(process.env.OPENCODE_GO_MIN_MAX_TOKENS || 3000);
 const STREAM_REASONING = process.env.PAAR_STREAM_REASONING === "1";
 const LOG_REASONING = process.env.PAAR_LOG_REASONING === "1" || STREAM_REASONING;
 const TRACE_DIR = path.join(ROOT, ".paar-traces");
@@ -40,13 +37,13 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
     if (req.method === "GET" && (url.pathname === "/health" || url.pathname === "/__paar_health")) {
-      const provider = providerConfig();
+      const provider = resolveProvider();
       return json(res, 200, {
         local: true,
         provider: provider.id,
-        model: provider.model,
+        model: resolveModel({ role: "interviewer", requestedModel: "", provider }),
         configured: provider.configured,
-        streaming: provider.id === "opencode-go",
+        streaming: provider.supportsStreaming,
         streamReasoning: STREAM_REASONING
       });
     }
@@ -84,7 +81,7 @@ server.listen(PORT, () => {
 });
 
 async function handleMessages(req, res, { stream = false } = {}) {
-  const provider = providerConfig();
+  const provider = resolveProvider();
   if (!provider.configured) {
     if (stream) {
       startSSE(res);
@@ -101,13 +98,36 @@ async function handleMessages(req, res, { stream = false } = {}) {
     return json(res, 400, { error: err.message || "Invalid JSON body" });
   }
 
-  try {
-    if (stream && provider.id === "opencode-go") {
-      return streamOpenCodeGo(payload, provider, res);
-    }
+  const role = "interviewer";
+  const request = {
+    model: resolveModel({ role, requestedModel: payload.model, provider }),
+    system: typeof payload.system === "string" ? payload.system : flattenContent(payload.system),
+    messages: (payload.messages || [])
+      .filter(m => m.role === "user" || m.role === "assistant")
+      .map(m => ({ role: m.role, content: flattenContent(m.content) })),
+    maxTokens: Number(payload.max_tokens || 1024),
+    temperature: payload.temperature,
+    role
+  };
 
-    const response = await callOpenCodeGo(payload, provider);
-    return json(res, 200, response);
+  try {
+    if (stream && provider.supportsStreaming) {
+      startSSE(res);
+      return provider.stream(request, makeSseSink(res, provider, request));
+    }
+    const result = await provider.complete(request);
+    return json(res, 200, {
+      id: result.raw?.id || `${provider.id}-${Date.now()}`,
+      type: "message",
+      role: "assistant",
+      model: result.model,
+      content: [{ type: "text", text: result.text }],
+      stop_reason: null,
+      usage: result.usage
+        ? { input_tokens: result.usage.inputTokens, output_tokens: result.usage.outputTokens }
+        : undefined,
+      raw_provider: provider.id
+    });
   } catch (err) {
     const status = Number(err.status || 502);
     if (stream) {
@@ -119,6 +139,52 @@ async function handleMessages(req, res, { stream = false } = {}) {
   }
 }
 
+function flattenContent(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return String(content ?? "");
+  return content
+    .map(part => (typeof part === "string" ? part : part?.text || ""))
+    .filter(Boolean)
+    .join("\n");
+}
+
+function makeSseSink(res, provider, request) {
+  let fullText = "";
+  let reasoningText = "";
+  return {
+    onDelta(text) {
+      fullText += text;
+      writeSSE(res, "delta", { text });
+    },
+    onReasoning(text) {
+      reasoningText += text;
+      if (STREAM_REASONING) writeSSE(res, "reasoning", { text });
+    },
+    async onDone({ text, model }) {
+      if (LOG_REASONING) {
+        await writeTraceLog({
+          provider: provider.id, model, mode: "stream",
+          request: { model: request.model, system: request.system, messages: request.messages, max_tokens: request.maxTokens },
+          visibleText: text || fullText, reasoningText
+        });
+      }
+      writeSSE(res, "done", { text: text || fullText, provider: provider.id, model });
+      res.end();
+    },
+    async onError({ message }) {
+      if (LOG_REASONING && (fullText || reasoningText)) {
+        await writeTraceLog({
+          provider: provider.id, model: request.model, mode: "stream",
+          request: { model: request.model, system: request.system, messages: request.messages, max_tokens: request.maxTokens },
+          visibleText: fullText, reasoningText
+        });
+      }
+      writeSSE(res, "error", { message, provider: provider.id });
+      res.end();
+    }
+  };
+}
+
 async function handleEngineTurn(req, res) {
   let body;
   try {
@@ -127,7 +193,7 @@ async function handleEngineTurn(req, res) {
     return json(res, 400, { error: err.message || "Invalid JSON body" });
   }
 
-  const provider = providerConfig();
+  const provider = resolveProvider();
   const stateBefore = normalizeState(body.state || {});
   const message = String(body.message || "").trim();
   if (message) {
@@ -137,13 +203,15 @@ async function handleEngineTurn(req, res) {
 
   const system = buildSystemPrompt({ user: stateBefore.user, state: stateBefore });
   const messages = toMessages(stateBefore.transcript);
-  const model = body.model || stateBefore.local?.model || provider.model;
+  const role = "interviewer";
+  const model = resolveModel({ role, requestedModel: body.model || stateBefore.local?.model, provider });
   const request = {
     model,
     system,
     messages,
-    max_tokens: Number(body.maxTokens || body.max_tokens || 1800),
-    temperature: body.temperature === undefined ? 0.55 : Number(body.temperature)
+    maxTokens: Number(body.maxTokens || body.max_tokens || 1800),
+    temperature: body.temperature === undefined ? 0.55 : Number(body.temperature),
+    role
   };
 
   if (!provider.configured) {
@@ -159,7 +227,7 @@ async function handleEngineTurn(req, res) {
   }
 
   try {
-    const providerResult = await callProviderForEngine(request, provider);
+    const providerResult = await provider.complete(request);
     const parse = parseOps(providerResult.text);
     let opsToApply = parse.ops;
     let scribeResult = null;
@@ -172,9 +240,10 @@ async function handleEngineTurn(req, res) {
           user: message,
           paar: parse.spoken
         });
+        const scribeModel = resolveModel({ role: "scribe", requestedModel: body.model || stateBefore.local?.model, provider });
         scribeResult = await runScribe(scribeView, {
-          providerCall: async (req) => callProviderForEngine(req, provider),
-          model
+          providerCall: (req) => provider.complete(req),
+          model: scribeModel
         });
         mergeResult = mergeOps(parse.ops, scribeResult.ops);
         opsToApply = mergeResult.ops;
@@ -231,369 +300,13 @@ async function handleEngineTurn(req, res) {
   }
 }
 
-function providerConfig() {
-  return {
-    id: "opencode-go",
-    envKey: "OPENCODE_GO_API_KEY",
-    apiKey: process.env.OPENCODE_GO_API_KEY || "",
-    model: process.env.OPENCODE_GO_MODEL || DEFAULT_OPENCODE_GO_MODEL,
-    modelLocked: !!process.env.OPENCODE_GO_MODEL,
-    configured: !!process.env.OPENCODE_GO_API_KEY
-  };
-}
-
-async function callOpenCodeGo(payload, provider) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-  const response = await fetch(OPENCODE_GO_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "authorization": `Bearer ${provider.apiKey}`,
-      "content-type": "application/json"
-    },
-    body: JSON.stringify({
-      model: provider.modelLocked ? provider.model : payload.model || provider.model,
-      messages: toOpenAIChatMessages(payload),
-      max_tokens: Math.max(Number(payload.max_tokens || 0), OPENCODE_GO_MIN_MAX_TOKENS),
-      temperature: payload.temperature,
-      stream: false
-    }),
-    signal: controller.signal
-  }).catch(err => {
-    if (err.name === "AbortError") {
-      const timeoutErr = new Error(`OpenCode Go timed out after ${PROVIDER_TIMEOUT_MS}ms`);
-      timeoutErr.status = 504;
-      throw timeoutErr;
-    }
-    throw err;
-  }).finally(() => clearTimeout(timeout));
-
-  const text = await response.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    const message = data?.error?.message || data?.message || text.slice(0, 300) || response.statusText;
-    const err = new Error(`OpenCode Go ${response.status}: ${message}`);
-    err.status = response.status;
-    throw err;
-  }
-
-  const normalizedText = extractOpenAIText(data);
-  if (!normalizedText) {
-    if (process.env.PAAR_PROVIDER_DEBUG === "1") {
-      console.warn("OpenCode Go returned no visible content:", JSON.stringify(redactProviderPayload(data)).slice(0, 2000));
-    }
-    if (LOG_REASONING) {
-      await writeTraceLog({
-        provider: provider.id,
-        model: provider.modelLocked ? provider.model : payload.model || provider.model,
-        mode: "non-stream",
-        request: redactProviderRequest(payload, provider),
-        visibleText: "",
-        reasoningText: extractOpenAIReasoning(data),
-        raw: redactProviderPayload(data)
-      });
-    }
-    const reason = data?.choices?.[0]?.message?.reasoning_content
-      ? ` It returned reasoning_content without final content; try increasing OPENCODE_GO_MIN_MAX_TOKENS or using a non-reasoning model.`
-      : "";
-    const err = new Error(`OpenCode Go returned an empty response.${reason}`);
-    err.status = 502;
-    throw err;
-  }
-  return {
-    id: data?.id || `opencode-go-${Date.now()}`,
-    type: "message",
-    role: "assistant",
-    model: data?.model || provider.model,
-    content: [{ type: "text", text: normalizedText }],
-    stop_reason: data?.choices?.[0]?.finish_reason || null,
-    usage: data?.usage ? {
-      input_tokens: data.usage.prompt_tokens,
-      output_tokens: data.usage.completion_tokens
-    } : undefined,
-    raw_provider: "opencode-go"
-  };
-}
-
-async function callProviderForEngine(payload, provider) {
-  const started = Date.now();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-  const resolvedModel = provider.modelLocked ? provider.model : payload.model || provider.model;
-  const response = await fetch(OPENCODE_GO_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "authorization": `Bearer ${provider.apiKey}`,
-      "content-type": "application/json"
-    },
-    body: JSON.stringify({
-      model: resolvedModel,
-      messages: toOpenAIChatMessages(payload),
-      max_tokens: Math.max(Number(payload.max_tokens || 0), OPENCODE_GO_MIN_MAX_TOKENS),
-      temperature: payload.temperature,
-      stream: false,
-      ...(payload.tools ? { tools: payload.tools } : {}),
-      ...(payload.tool_choice ? { tool_choice: payload.tool_choice } : {})
-    }),
-    signal: controller.signal
-  }).catch(err => {
-    if (err.name === "AbortError") {
-      const timeoutErr = new Error(`OpenCode Go timed out after ${PROVIDER_TIMEOUT_MS}ms`);
-      timeoutErr.status = 504;
-      throw timeoutErr;
-    }
-    throw err;
-  }).finally(() => clearTimeout(timeout));
-
-  const bodyText = await response.text();
-  let raw = null;
-  try {
-    raw = bodyText ? JSON.parse(bodyText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    const message = raw?.error?.message || raw?.message || bodyText.slice(0, 300) || response.statusText;
-    const err = new Error(`OpenCode Go ${response.status}: ${message}`);
-    err.status = response.status;
-    throw err;
-  }
-
-  const text = extractOpenAIText(raw);
-  const toolCalls = raw?.choices?.[0]?.message?.tool_calls || [];
-  if (!text && toolCalls.length === 0) {
-    const reason = extractOpenAIReasoning(raw)
-      ? " It returned reasoning_content without final content; increase OPENCODE_GO_MIN_MAX_TOKENS or use a non-reasoning model."
-      : "";
-    const err = new Error(`OpenCode Go returned an empty response.${reason}`);
-    err.status = 502;
-    err.raw = raw;
-    throw err;
-  }
-
-  return {
-    raw,
-    model: raw?.model || resolvedModel,
-    text,
-    reasoningText: extractOpenAIReasoning(raw) || "",
-    toolCalls,
-    usage: raw?.usage || null,
-    latencyMs: Date.now() - started
-  };
-}
-
-async function streamOpenCodeGo(payload, provider, res) {
-  startSSE(res);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-  const resolvedModel = provider.modelLocked ? provider.model : payload.model || provider.model;
-  let fullText = "";
-  let reasoningText = "";
-
-  try {
-    const response = await fetch(OPENCODE_GO_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "authorization": `Bearer ${provider.apiKey}`,
-        "content-type": "application/json",
-        "accept": "text/event-stream"
-      },
-      body: JSON.stringify({
-        model: resolvedModel,
-        messages: toOpenAIChatMessages(payload),
-        max_tokens: Math.max(Number(payload.max_tokens || 0), OPENCODE_GO_MIN_MAX_TOKENS),
-        temperature: payload.temperature,
-        stream: true
-      }),
-      signal: controller.signal
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => "");
-      writeSSE(res, "error", {
-        message: `OpenCode Go ${response.status}: ${text.slice(0, 300) || response.statusText}`,
-        provider: provider.id
-      });
-      return res.end();
-    }
-
-    const decoder = new TextDecoder();
-    const reader = response.body.getReader();
-    let buffer = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() || "";
-      for (const frame of frames) {
-        const result = handleOpenCodeStreamFrame(frame, res);
-        if (result.done) {
-          if (LOG_REASONING) await writeTraceLog({ provider: provider.id, model: resolvedModel, mode: "stream", request: redactProviderRequest(payload, provider), visibleText: fullText, reasoningText });
-          if (!fullText.trim()) return finishEmptyStream(res, !!reasoningText);
-          writeSSE(res, "done", { text: fullText, provider: provider.id, model: resolvedModel });
-          return res.end();
-        }
-        if (result.reasoning) reasoningText += result.reasoning;
-        if (result.text) {
-          fullText += result.text;
-          writeSSE(res, "delta", { text: result.text });
-        }
-      }
-    }
-
-    if (buffer.trim()) {
-      const result = handleOpenCodeStreamFrame(buffer, res);
-      if (result.reasoning) reasoningText += result.reasoning;
-      if (result.text) {
-        fullText += result.text;
-        writeSSE(res, "delta", { text: result.text });
-      }
-    }
-
-    if (LOG_REASONING) await writeTraceLog({ provider: provider.id, model: resolvedModel, mode: "stream", request: redactProviderRequest(payload, provider), visibleText: fullText, reasoningText });
-    if (!fullText.trim()) return finishEmptyStream(res, !!reasoningText);
-    writeSSE(res, "done", { text: fullText, provider: provider.id, model: resolvedModel });
-    return res.end();
-  } catch (err) {
-    const message = err.name === "AbortError"
-      ? `OpenCode Go timed out after ${PROVIDER_TIMEOUT_MS}ms`
-      : err.message || "OpenCode Go stream failed";
-    writeSSE(res, "error", { message, provider: provider.id });
-    return res.end();
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function handleOpenCodeStreamFrame(frame, res) {
-  const dataLines = frame
-    .split(/\r?\n/)
-    .filter(line => line.startsWith("data:"))
-    .map(line => line.replace(/^data:\s*/, ""));
-  if (!dataLines.length) return {};
-
-  let text = "";
-  let reasoning = "";
-  for (const line of dataLines) {
-    if (line === "[DONE]") return { done: true, text, reasoning };
-    let data = null;
-    try {
-      data = JSON.parse(line);
-    } catch (_) {
-      continue;
-    }
-    const choice = data?.choices?.[0];
-    const delta = choice?.delta || choice?.message || {};
-    text += normalizeOpenAIStreamContent(delta.content) ||
-      normalizeOpenAIStreamContent(choice?.text) ||
-      normalizeOpenAIStreamContent(data?.content);
-    const reasoningDelta = normalizeOpenAIStreamContent(delta.reasoning_content) ||
-      normalizeOpenAIStreamContent(choice?.message?.reasoning_content);
-    if (reasoningDelta) {
-      reasoning += reasoningDelta;
-      if (STREAM_REASONING) writeSSE(res, "reasoning", { text: reasoningDelta });
-    }
-  }
-  return { text, reasoning };
-}
-
-function finishEmptyStream(res, sawReasoning) {
-  const reason = sawReasoning
-    ? "OpenCode Go streamed reasoning_content but no final visible content. Increase OPENCODE_GO_MIN_MAX_TOKENS or try a non-reasoning model."
-    : "OpenCode Go stream completed without visible content.";
-  writeSSE(res, "error", { message: reason, provider: "opencode-go" });
-  return res.end();
-}
-
-function toOpenAIChatMessages(payload) {
-  const messages = [];
-  if (payload.system) messages.push({ role: "system", content: payload.system });
-  for (const message of payload.messages || []) {
-    if (message.role !== "user" && message.role !== "assistant") continue;
-    messages.push({ role: message.role, content: normalizeMessageContent(message.content) });
-  }
-  return messages;
-}
-
-function normalizeMessageContent(content) {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return String(content ?? "");
-  return content
-    .map(part => typeof part === "string" ? part : part?.text || "")
-    .filter(Boolean)
-    .join("\n");
-}
-
-function normalizeOpenAIContent(content) {
-  if (typeof content === "string") return content.trim();
-  if (!Array.isArray(content)) return String(content ?? "").trim();
-  return content
-    .map(part => {
-      if (typeof part === "string") return part;
-      if (typeof part?.text === "string") return part.text;
-      if (typeof part?.content === "string") return part.content;
-      if (part?.type === "text" && typeof part?.value === "string") return part.value;
-      if (part?.type === "output_text" && typeof part?.text === "string") return part.text;
-      return "";
-    })
-    .filter(Boolean)
-    .join("\n")
-    .trim();
-}
-
-function normalizeOpenAIStreamContent(content) {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return String(content ?? "");
-  return content
-    .map(part => {
-      if (typeof part === "string") return part;
-      if (typeof part?.text === "string") return part.text;
-      if (typeof part?.content === "string") return part.content;
-      if (part?.type === "text" && typeof part?.value === "string") return part.value;
-      if (part?.type === "output_text" && typeof part?.text === "string") return part.text;
-      return "";
-    })
-    .join("");
-}
-
-function extractOpenAIText(data) {
-  const choice = data?.choices?.[0];
-  return normalizeOpenAIContent(choice?.message?.content) ||
-    normalizeOpenAIContent(choice?.text) ||
-    normalizeOpenAIContent(choice?.delta?.content) ||
-    normalizeOpenAIContent(data?.message?.content) ||
-    normalizeOpenAIContent(data?.content) ||
-    normalizeOpenAIContent(data?.output_text) ||
-    normalizeOpenAIContent(data?.text);
-}
-
-function extractOpenAIReasoning(data) {
-  const choice = data?.choices?.[0];
-  return normalizeOpenAIContent(choice?.message?.reasoning_content) ||
-    normalizeOpenAIContent(choice?.delta?.reasoning_content) ||
-    normalizeOpenAIContent(data?.reasoning_content);
-}
-
 function redactEngineRequest(request) {
   return {
-    ...request,
+    model: request.model,
+    system: request.system,
     messages: request.messages,
-    system: request.system
-  };
-}
-
-function redactProviderRequest(payload, provider) {
-  return {
-    model: provider.modelLocked ? provider.model : payload.model || provider.model,
-    system: payload.system || "",
-    messages: payload.messages || [],
-    max_tokens: payload.max_tokens,
-    temperature: payload.temperature,
-    stream: !!payload.stream
+    max_tokens: request.maxTokens,
+    temperature: request.temperature
   };
 }
 

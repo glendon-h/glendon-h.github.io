@@ -84,7 +84,8 @@ window.__paarReasoningTraces
 
 Server-side trace logging writes JSON files to `.paar-traces/` when either
 `PAAR_STREAM_REASONING=1` or `PAAR_LOG_REASONING=1` is set. The trace directory
-is gitignored.
+is gitignored. Set `PAAR_PROVIDER_DEBUG=1` to also warn on the server console
+when the provider returns no visible content.
 
 Engine workbench runs are saved as JSON in `.paar-runs/`. This directory is
 also gitignored because it can contain raw provider responses and user test

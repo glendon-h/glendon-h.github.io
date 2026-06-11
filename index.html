@@ -44,13 +44,12 @@
         </p>
         <div class="cta-row">
           <button class="btn primary" data-action="start-session">Start a session</button>
-          <button class="btn ghost" data-action="go-settings">Set API key</button>
+          <button class="btn ghost" data-action="go-settings">Local server setup</button>
           <button class="btn ghost" data-action="demo-mode">Try demo mode</button>
         </div>
         <p class="fineprint">
-          V1 runs entirely in your browser. Your transcript, graph, and API key are stored
-          in <code>localStorage</code> and never leave the device except to call the
-          Anthropic API directly. No server, no analytics.
+          Your transcript and graph are stored in <code>localStorage</code>. Model calls
+          go through your local server; provider keys stay in your terminal environment.
         </p>
       </div>
 
@@ -239,25 +238,40 @@
         <h2>Settings</h2>
 
         <section class="settings-block">
-          <h3>Anthropic API key</h3>
+          <h3>Local model server <span id="paar-mode-badge" class="mode-badge demo">DEMO</span></h3>
           <p class="muted">
-            Paar calls the Anthropic API directly from your browser using this key. The key
-            stays in <code>localStorage</code> on this device. Create one at
-            <code>console.anthropic.com</code>.
+            Paar uses the local Node server for model calls. The app never stores model provider keys in browser storage.
+            Save your preferred provider settings here, copy the startup command, paste your key into the terminal, and restart the server.
           </p>
-          <form id="api-form" class="row">
-            <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off" />
-            <select id="api-model-input">
-              <option value="claude-sonnet-4-6">Sonnet 4.6 (recommended)</option>
-              <option value="claude-opus-4-7">Opus 4.7 (deeper, slower)</option>
-              <option value="claude-haiku-4-5-20251001">Haiku 4.5 (fastest)</option>
-            </select>
-            <button class="btn primary" type="submit">Save</button>
-            <button class="btn ghost" type="button" data-action="clear-api">Clear</button>
+          <form id="local-form" class="local-form">
+            <div class="row">
+              <label class="field-label">Provider
+                <select id="local-provider-input">
+                  <option value="opencode-go">OpenCode Go</option>
+                </select>
+              </label>
+              <label class="field-label">Model
+                <input type="text" id="local-model-input" placeholder="glm-5.1" autocomplete="off" />
+              </label>
+            </div>
+            <div class="row">
+              <label class="field-label small-field">Min output tokens
+                <input type="number" id="local-min-tokens-input" min="512" step="256" />
+              </label>
+              <label class="field-label small-field">Timeout ms
+                <input type="number" id="local-timeout-input" min="5000" step="5000" />
+              </label>
+            </div>
+            <label class="check-row"><input type="checkbox" id="local-stream-reasoning-input" /> Stream reasoning traces in the UI</label>
+            <label class="check-row"><input type="checkbox" id="local-log-reasoning-input" /> Log provider traces to .paar-traces/</label>
+            <div class="settings-actions">
+              <button class="btn primary" type="submit">Save preferences</button>
+              <button class="btn ghost" type="button" data-action="copy-local-command">Copy startup command</button>
+            </div>
           </form>
+          <pre id="local-command-out" class="command-out"></pre>
           <p id="api-status" class="muted"></p>
         </section>
-
         <section class="settings-block">
           <h3>You</h3>
           <form id="user-form" class="row">

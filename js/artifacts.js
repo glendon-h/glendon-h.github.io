@@ -1,6 +1,6 @@
 // The five output artifacts.
 // 1. Skill graph — rendered by graph.js.
-// 2. Written narrative — generated via Claude (or a template fallback).
+// 2. Written narrative — generated via the local model server (or a template fallback).
 // 3. Interviewer's memory & notes — rendered from state.memory + transcript summary.
 // 4. Experiments & probes — rendered from state.experiments.
 // 5. Hypothesis log — rendered from state.hypotheses.
@@ -14,7 +14,7 @@ import { getState, setNarrative } from "./storage.js";
 
 export async function generateNarrative({ onStatus } = {}) {
   const s = getState();
-  const { api, user, graph, transcript, hypotheses } = s;
+  const { user, graph, transcript, hypotheses } = s;
   const summary = buildGraphSummary(graph);
   const transcriptDigest = transcript.slice(-40).map(e =>
     `${e.role === "paar" ? "Paar" : e.role === "user" ? "User" : "Sys"}: ${(e.content || "").slice(0, 400)}`
@@ -23,8 +23,8 @@ export async function generateNarrative({ onStatus } = {}) {
   const stage = user?.stage === "junior" ? "junior" : "mid-career";
   const name = user?.displayName || "This person";
 
-  // No key → template fallback. Still produces something real.
-  if (!api.key) {
+  // No local server -> template fallback. Still produces something real.
+  if (window.__paarMode !== "local") {
     const md = templateNarrative({ name, stage, summary, hypotheses });
     setNarrative(md);
     return md;
@@ -69,7 +69,7 @@ ${transcriptDigest}
 Write the narrative now. Markdown only.`;
 
   const { text } = await callClaude({
-    apiKey: api.key, model: api.model,
+    model: s.local?.model,
     system, messages: [{ role: "user", content: userMsg }],
     maxTokens: 1400, temperature: 0.4
   });
@@ -80,9 +80,9 @@ Write the narrative now. Markdown only.`;
 function templateNarrative({ name, stage, summary, hypotheses }) {
   return `## ${name} — ${stage} articulation
 
-This narrative is a template fallback because no API key is configured. Paar
-usually generates this as continuous prose. What follows is a structured
-shape pulled directly from the graph.
+This narrative is a template fallback because the local model server is not
+connected. Paar usually generates this as continuous prose. What follows is a
+structured shape pulled directly from the graph.
 
 ### Bundle shape
 
@@ -96,9 +96,9 @@ ${hypotheses.length
 
 ### Next
 
-Configure an Anthropic API key in Settings to get the prose version — the
-template above is intentionally bare. The sobering move of the narrative is
-the prose itself.`;
+Start the local model server from Settings to get the prose version. The
+template above is intentionally bare. The sobering move of the narrative is the
+prose itself.`;
 }
 
 // ── Graph summary used in prompts and the template ──

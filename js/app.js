@@ -2,7 +2,7 @@
 
 import {
   loadState, getState, saveState,
-  setApi, setUser, resetSession, wipeAll,
+  setLocalConfig, setUser, resetSession, wipeAll,
   addTranscript, recordMove, setCurrentFocus,
   upsertNode, addEdge, logHypothesis, proposeExperiment, addMemory,
   exportJSON, importJSON
@@ -10,7 +10,7 @@ import {
 import { TRUNKS, trunkById, branchById } from "./taxonomy.js";
 import { MOVES, moveById } from "./moves.js";
 import { buildSystemPrompt, parseOps, DEMO_SCRIPT } from "./paar.js";
-import { callClaude, toMessages } from "./api.js";
+import { callClaude, detectMode, toMessages } from "./api.js";
 import { renderGraph, renderMiniGraph, graphSVGString } from "./graph.js";
 import {
   generateNarrative, renderExperimentsList, renderHypothesisList,
@@ -23,6 +23,8 @@ let demoCursor = 0;
 let sending = false;
 let selectedNodeId = null;
 let currentView = "welcome";
+let streamDraft = "";
+let reasoningDraft = "";
 
 // ── Boot ───────────────────────────────────────────
 if (document.readyState === "loading") {
@@ -31,9 +33,10 @@ if (document.readyState === "loading") {
   init();
 }
 
-function init() {
+async function init() {
   cacheEls();
   loadState();
+  await detectMode();
   bindNav();
   bindWelcome();
   bindInterview();
@@ -75,9 +78,15 @@ function cacheEls() {
   els.memoryOut = document.getElementById("memory-out");
   els.experimentsOut = document.getElementById("experiments-out");
   els.hypothesesOut = document.getElementById("hypotheses-out");
-  els.apiForm = document.getElementById("api-form");
-  els.apiKeyInput = document.getElementById("api-key-input");
-  els.apiModelInput = document.getElementById("api-model-input");
+  els.localForm = document.getElementById("local-form");
+  els.localProviderInput = document.getElementById("local-provider-input");
+  els.localModelInput = document.getElementById("local-model-input");
+  els.localStreamReasoningInput = document.getElementById("local-stream-reasoning-input");
+  els.localLogReasoningInput = document.getElementById("local-log-reasoning-input");
+  els.localMinTokensInput = document.getElementById("local-min-tokens-input");
+  els.localTimeoutInput = document.getElementById("local-timeout-input");
+  els.localCommandOut = document.getElementById("local-command-out");
+  els.apiModeBadge = document.getElementById("paar-mode-badge");
   els.apiStatus = document.getElementById("api-status");
   els.userForm = document.getElementById("user-form");
   els.userNameInput = document.getElementById("user-name-input");
@@ -125,9 +134,8 @@ function bindWelcome() {
 function handleAction(action, ev, el) {
   switch (action) {
     case "start-session": {
-      const state = getState();
-      demoMode = !state.api.key;
-      if (demoMode) showToast("No API key set — starting in demo mode. Open Settings to use the real interviewer.");
+      demoMode = window.__paarMode !== "local";
+      if (demoMode) showToast("Local server not detected - starting in demo mode. Open Settings for the startup command.");
       switchView("interview");
       ensureSessionStarted();
       break;
@@ -142,7 +150,7 @@ function handleAction(action, ev, el) {
       endSessionAndProduceArtifacts();
       break;
     case "reset-session":
-      if (confirm("Reset this session? Graph, transcript, hypotheses, and experiments will be cleared. Settings and API key are kept.")) {
+      if (confirm("Reset this session? Graph, transcript, hypotheses, and experiments will be cleared. Local settings are kept.")) {
         resetSession();
         demoMode = false;
         demoCursor = 0;
@@ -162,18 +170,17 @@ function handleAction(action, ev, el) {
       }
       break;
     }
-    case "clear-api":
+    case "copy-local-command":
       ev?.preventDefault?.();
-      setApi({ key: "", model: els.apiModelInput.value });
-      hydrateSettingsForm();
-      showToast("API key cleared.");
+      navigator.clipboard?.writeText(buildLocalCommand(getState()));
+      showToast("Startup command copied.");
       break;
     case "export-all": {
       download("paar-session.json", exportJSON(), "application/json");
       break;
     }
     case "wipe":
-      if (confirm("Wipe everything including your API key? This cannot be undone.")) {
+      if (confirm("Wipe everything including local preferences? This cannot be undone.")) {
         wipeAll();
         demoMode = false;
         demoCursor = 0;
@@ -240,7 +247,7 @@ async function handleUserTurn(text) {
 
   try {
     let reply, ops;
-    if (demoMode || !getState().api.key) {
+    if (demoMode || window.__paarMode !== "local") {
       demoMode = true;
       ({ reply, ops } = await demoTurn());
     } else {
@@ -253,7 +260,7 @@ async function handleUserTurn(text) {
   } catch (err) {
     console.error(err);
     paarSays(
-      "I couldn't reach the model. Check your API key in Settings, or switch to demo mode from the welcome screen.\n\nError: " + (err?.message || err),
+      modelErrorMessage(err),
       []
     );
     renderTranscript();
@@ -267,17 +274,20 @@ async function liveTurn() {
   const state = getState();
   const system = buildSystemPrompt({ user: state.user, state });
   const messages = toMessages(state.transcript);
+  resetStreamDraft();
   els.chatStatus.textContent = "Thinking…";
   const { text } = await callClaude({
-    apiKey: state.api.key,
-    model: state.api.model,
+    model: state.local?.model,
     system,
     messages,
     maxTokens: 1200,
-    temperature: 0.55
+    temperature: 0.55,
+    onDelta: appendStreamDelta,
+    onReasoning: appendReasoningDelta
   });
   els.chatStatus.textContent = "";
   const { spoken, ops } = parseOps(text);
+  captureReasoningTrace({ visibleText: spoken, rawText: text, opsCount: ops.length });
   return { reply: spoken, ops, raw: text };
 }
 
@@ -304,11 +314,76 @@ function showTyping(on) {
     const div = document.createElement("div");
     div.className = "msg paar typing";
     div.innerHTML = `<div class="bubble">…</div><div class="meta"><span class="who">Paar</span></div>`;
+    div.innerHTML = `
+      <details class="reasoning-stream" hidden>
+        <summary>Reasoning trace</summary>
+        <pre></pre>
+      </details>
+      <div class="bubble">...</div>
+      <div class="meta"><span class="who">Paar</span></div>`;
     els.chat.appendChild(div);
     els.chat.scrollTop = els.chat.scrollHeight;
   } else if (!on && existing) {
     existing.remove();
   }
+}
+
+function resetStreamDraft() {
+  streamDraft = "";
+  reasoningDraft = "";
+  window.__paarLastReasoningTrace = "";
+  window.__paarReasoningTraces = window.__paarReasoningTraces || [];
+  updateTypingBubble("...");
+  updateReasoningTrace("");
+}
+
+function appendStreamDelta(text) {
+  streamDraft += text;
+  const visible = visibleDraft(streamDraft);
+  updateTypingBubble(visible || "...");
+}
+
+function appendReasoningDelta(text) {
+  reasoningDraft += text;
+  window.__paarLastReasoningTrace = reasoningDraft;
+  updateReasoningTrace(reasoningDraft);
+}
+
+function captureReasoningTrace({ visibleText, rawText, opsCount }) {
+  if (!reasoningDraft) return;
+  const entry = {
+    ts: new Date().toISOString(),
+    provider: window.__paarLocal?.provider || "local",
+    model: window.__paarLocal?.model || "",
+    reasoning: reasoningDraft,
+    visibleText,
+    rawText,
+    opsCount
+  };
+  window.__paarLastReasoningTrace = reasoningDraft;
+  window.__paarReasoningTraces = window.__paarReasoningTraces || [];
+  window.__paarReasoningTraces.push(entry);
+  console.debug("Paar reasoning trace", entry);
+}
+
+function updateTypingBubble(text) {
+  const bubble = els.chat.querySelector(".msg.typing .bubble");
+  if (!bubble) return;
+  bubble.textContent = text;
+  els.chat.scrollTop = els.chat.scrollHeight;
+}
+
+function updateReasoningTrace(text) {
+  const details = els.chat.querySelector(".msg.typing .reasoning-stream");
+  const pre = details?.querySelector("pre");
+  if (!details || !pre) return;
+  details.hidden = !text;
+  pre.textContent = text;
+}
+
+function visibleDraft(text) {
+  const fenceStart = text.indexOf("```json-ops");
+  return (fenceStart >= 0 ? text.slice(0, fenceStart) : text).trim();
 }
 
 function renderTranscript() {
@@ -542,13 +617,12 @@ function refreshArtifacts() {
 
 // ── Settings ───────────────────────────────────────
 function bindSettings() {
-  els.apiForm.addEventListener("submit", (ev) => {
+  els.localForm.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const key = els.apiKeyInput.value.trim();
-    const model = els.apiModelInput.value;
-    setApi({ key, model });
+    const config = readLocalConfigForm();
+    setLocalConfig(config);
     hydrateSettingsForm();
-    showToast(key ? "API key saved locally." : "API key cleared.");
+    showToast("Local startup preferences saved.");
   });
   els.userForm.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -577,18 +651,69 @@ function bindSettings() {
 
 function hydrateSettingsForm() {
   const s = getState();
-  els.apiKeyInput.value = s.api.key ? "•".repeat(Math.min(s.api.key.length, 24)) : "";
-  els.apiKeyInput.placeholder = s.api.key ? "(saved — paste to replace)" : "sk-ant-...";
-  els.apiKeyInput.addEventListener("focus", () => { if (s.api.key && els.apiKeyInput.value.startsWith("•")) els.apiKeyInput.value = ""; }, { once: true });
-  els.apiModelInput.value = s.api.model || "claude-sonnet-4-6";
-  els.apiStatus.textContent = s.api.key
-    ? "Key saved on this device. Browser → Anthropic directly. No server."
-    : "No key set. Paar will run in demo mode.";
+  const mode = window.__paarMode || "demo";
+  const config = s.local || {};
+  els.localProviderInput.value = config.provider || "opencode-go";
+  els.localModelInput.value = config.model || "glm-5.1";
+  els.localStreamReasoningInput.checked = !!config.streamReasoning;
+  els.localLogReasoningInput.checked = !!config.logReasoning;
+  els.localMinTokensInput.value = config.minOutputTokens || 5000;
+  els.localTimeoutInput.value = config.timeoutMs || 60000;
+  if (els.localCommandOut) els.localCommandOut.textContent = buildLocalCommand(s);
+  renderModeUI(mode, s);
   els.userNameInput.value = s.user.displayName || "";
   els.userStageInput.value = s.user.stage || "mid";
 }
 
-// ── Refresh everything ─────────────────────────────
+function readLocalConfigForm() {
+  return {
+    provider: els.localProviderInput.value,
+    model: els.localModelInput.value.trim() || "glm-5.1",
+    streamReasoning: els.localStreamReasoningInput.checked,
+    logReasoning: els.localLogReasoningInput.checked,
+    minOutputTokens: Number(els.localMinTokensInput.value || 5000),
+    timeoutMs: Number(els.localTimeoutInput.value || 60000)
+  };
+}
+
+function buildLocalCommand(state) {
+  const config = state.local || {};
+  const lines = [
+    "cd C:\\Users\\GlendonHass\\workspace\\claude\\paar",
+    `$env:PAAR_PROVIDER = "${config.provider || "opencode-go"}"`,
+    `$env:OPENCODE_GO_API_KEY = "paste-your-key-here"`,
+    `$env:OPENCODE_GO_MIN_MAX_TOKENS = "${config.minOutputTokens || 5000}"`,
+    `$env:PAAR_PROVIDER_TIMEOUT_MS = "${config.timeoutMs || 60000}"`,
+    `$env:PAAR_STREAM_REASONING = "${config.streamReasoning ? "1" : "0"}"`,
+    `$env:PAAR_LOG_REASONING = "${config.logReasoning ? "1" : "0"}"`,
+    "npm start"
+  ];
+  return lines.join("\n");
+}
+
+function modelErrorMessage(err) {
+  const detail = err?.message || String(err);
+  if (window.__paarMode === "local") {
+    return "I couldn't reach the local model provider. Check the terminal running `npm start` and confirm the provider key/model are configured.\n\nError: " + detail;
+  }
+  return "I couldn't reach the local server. Start `npm start`, then reload Paar.\n\nError: " + detail;
+}
+
+function renderModeUI(mode, state) {
+  if (els.apiModeBadge) {
+    const label = mode === "local" ? "LOCAL" : "DEMO";
+    els.apiModeBadge.textContent = label;
+    els.apiModeBadge.className = `mode-badge ${mode === "local" ? "local" : "demo"}`;
+  }
+  const local = window.__paarLocal || {};
+  const providerLabel = local.provider === "opencode-go"
+    ? `OpenCode Go (${local.model || "server model"})`
+    : "no local server";
+  const desiredModel = state.local?.model || "glm-5.1";
+  els.apiStatus.textContent = mode === "local"
+    ? `Running locally through ${providerLabel}. Restart the server to change models.`
+    : `Local server not detected. Saved preference: ${desiredModel}. Use the startup command below, then reload.`;
+}
 function refreshAll() {
   const s = getState();
   els.metaTurns && (els.metaTurns.textContent = s.session.turnCount);

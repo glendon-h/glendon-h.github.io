@@ -153,6 +153,15 @@ em { color: var(--ink); font-style: italic; }
   font-size: 12px; text-align: center;
 }
 .msg.typing .bubble { color: var(--ink-muted); font-style: italic; }
+.reasoning-stream {
+  margin-bottom: 8px; color: var(--ink-muted); border: 1px dashed var(--line-2);
+  border-radius: 8px; padding: 8px 10px; max-width: 560px;
+}
+.reasoning-stream summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+.reasoning-stream pre {
+  margin: 8px 0 0; white-space: pre-wrap; font-family: var(--mono);
+  font-size: 11px; line-height: 1.45; max-height: 180px; overflow-y: auto;
+}
 
 .chat-form {
   display: flex; flex-direction: column; gap: 8px;
@@ -374,11 +383,29 @@ em { color: var(--ink); font-style: italic; }
 }
 .settings-block h3 { margin: 0 0 6px; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.row input[type=text], .row input[type=password], .row select {
+.field-inline { display: flex; flex: 1 1 200px; min-width: 0; }
+.field-inline[hidden] { display: none; }
+.field-label { display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: 12px; flex: 1 1 220px; }
+.field-label.small-field { flex: 0 1 180px; }
+.check-row { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+.settings-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.command-out {
+  background: var(--bg-3); border: 1px solid var(--line-2); border-radius: 6px;
+  padding: 10px; color: var(--ink-2); white-space: pre-wrap; font-size: 12px;
+  overflow-x: auto;
+}
+.row input[type=text], .row input[type=password], .row input[type=number], .row select {
   background: var(--bg-3); color: var(--ink); border: 1px solid var(--line-2);
   padding: 8px 10px; border-radius: 6px; font-size: 13px; flex: 1 1 200px; min-width: 0;
 }
+.field-inline input[type=password] { width: 100%; }
 .row input:focus, .row select:focus { outline: none; border-color: var(--accent); }
+.mode-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; letter-spacing: 0.04em; color: #fff; vertical-align: middle;
+}
+.mode-badge.local { background: var(--good); color: #07110a; }
+.mode-badge.demo { background: #4b5563; }
 
 /* ── Utility ──────────────────────────────────────── */
 .muted { color: var(--ink-muted); }

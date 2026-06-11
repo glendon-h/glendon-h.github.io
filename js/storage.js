@@ -9,7 +9,14 @@ function defaultState() {
   return {
     version: SCHEMA_VERSION,
     user: { displayName: "", stage: "mid" },
-    api: { key: "", model: "claude-sonnet-4-6" },
+    local: {
+      provider: "opencode-go",
+      model: "glm-5.1",
+      streamReasoning: true,
+      logReasoning: true,
+      minOutputTokens: 5000,
+      timeoutMs: 60000
+    },
     session: {
       startedAt: null,
       lastSeenAt: null,
@@ -46,7 +53,7 @@ export function loadState() {
       _state = { ...defaultState(), ...parsed };
       // shallow-merge nested objects we care about
       _state.user = { ...defaultState().user, ...(parsed.user || {}) };
-      _state.api = { ...defaultState().api, ...(parsed.api || {}) };
+      _state.local = { ...defaultState().local, ...(parsed.local || {}) };
       _state.session = { ...defaultState().session, ...(parsed.session || {}) };
       _state.graph = { ...defaultState().graph, ...(parsed.graph || {}) };
     }
@@ -95,10 +102,9 @@ export function importJSON(str) {
 
 // ── Mutators ───────────────────────────────────────
 
-export function setApi({ key, model }) {
+export function setLocalConfig(config) {
   const s = loadState();
-  if (key !== undefined) s.api.key = key;
-  if (model !== undefined) s.api.model = model;
+  s.local = { ...s.local, ...config };
   saveState();
 }
 

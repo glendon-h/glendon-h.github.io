@@ -1,45 +1,148 @@
-// Thin wrapper around the Anthropic Messages API, called directly from the
-// browser with the user's own key. Anthropic supports browser-direct calls
-// when the `anthropic-dangerous-direct-browser-access: true` header is set.
-//
-// We do NOT route through any backend. The user's key stays on their device.
+// Thin wrapper around Paar's local model proxy.
 
-const ENDPOINT = "https://api.anthropic.com/v1/messages";
-const API_VERSION = "2023-06-01";
+export async function detectMode() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 700);
+    const res = await fetchHealth(controller.signal);
+    clearTimeout(timer);
+    if (res?.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.local) {
+        window.__paarMode = "local";
+        window.__paarLocal = data;
+        return "local";
+      }
+    }
+  } catch (_) {}
+
+  window.__paarMode = "demo";
+  return window.__paarMode;
+}
+
+async function fetchHealth(signal) {
+  for (const path of ["/__paar_health", "/health"]) {
+    try {
+      const res = await fetch(path, { method: "GET", signal });
+      if (res.ok) return res;
+    } catch (err) {
+      if (err.name === "AbortError") throw err;
+    }
+  }
+  return null;
+}
 
 export async function callClaude({
-  apiKey,
   model,
   system,
   messages,
   maxTokens = 1024,
   temperature = 0.6,
+  onDelta,
+  onReasoning,
   signal
 }) {
-  if (!apiKey) throw new Error("No API key set. Add one in Settings, or use demo mode.");
+  const mode = window.__paarMode || await detectMode();
+  if (mode !== "local") {
+    throw new Error("Local server is not running. Start `npm start` and reload Paar.");
+  }
+
   const body = {
-    model: model || "claude-sonnet-4-6",
+    model,
     max_tokens: maxTokens,
     temperature,
     system,
     messages
   };
-  const res = await fetch(ENDPOINT, {
+
+  const stream = typeof onDelta === "function" && window.__paarLocal?.streaming;
+  const res = await fetch(`/v1/messages${stream ? "?stream=1" : ""}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": API_VERSION,
-      "anthropic-dangerous-direct-browser-access": "true"
+      ...(stream ? { "accept": "text/event-stream" } : {})
     },
     body: JSON.stringify(body),
     signal
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
-    throw new Error(`Anthropic API ${res.status}: ${t.slice(0, 300)}`);
+    if (res.status === 503) {
+      throw new Error("Local server is running but its model provider key is not configured.");
+    }
+    throw new Error(`Local model API ${res.status}: ${t.slice(0, 300)}`);
   }
-  const data = await res.json();
+  if (stream) return readMessageStream(res, { onDelta, onReasoning });
+  return extractText(await res.json());
+}
+
+async function readMessageStream(res, { onDelta, onReasoning }) {
+  if (!res.body) throw new Error("Streaming response did not include a readable body.");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let fullText = "";
+  let pendingError = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() || "";
+    for (const frame of frames) {
+      const result = handleStreamFrame(frame, { onDelta, onReasoning });
+      if (result.error) pendingError = result.error;
+      if (result.text) fullText += result.text;
+      if (result.done) return { text: result.doneText || fullText, raw: { streamed: true } };
+    }
+  }
+
+  if (buffer.trim()) {
+    const result = handleStreamFrame(buffer, { onDelta, onReasoning });
+    if (result.error) pendingError = result.error;
+    if (result.text) fullText += result.text;
+    if (result.done) return { text: result.doneText || fullText, raw: { streamed: true } };
+  }
+
+  if (pendingError) throw new Error(pendingError);
+  return { text: fullText.trim(), raw: { streamed: true } };
+}
+
+function handleStreamFrame(frame, { onDelta, onReasoning }) {
+  const eventMatch = frame.match(/^event:\s*(.+)$/m);
+  const event = eventMatch?.[1]?.trim() || "message";
+  const dataText = frame
+    .split(/\r?\n/)
+    .filter(line => line.startsWith("data:"))
+    .map(line => line.replace(/^data:\s*/, ""))
+    .join("\n");
+  if (!dataText) return {};
+
+  let data = null;
+  try {
+    data = JSON.parse(dataText);
+  } catch (_) {
+    return {};
+  }
+
+  if (event === "delta") {
+    const text = data.text || "";
+    if (text) onDelta?.(text);
+    return { text };
+  }
+  if (event === "reasoning") {
+    const text = data.text || "";
+    if (text) onReasoning?.(text);
+    return {};
+  }
+  if (event === "done") return { done: true, doneText: data.text || "" };
+  if (event === "error") return { error: data.message || "Model stream failed" };
+  return {};
+}
+
+function extractText(data) {
   const text = (data?.content || [])
     .filter(b => b.type === "text")
     .map(b => b.text)

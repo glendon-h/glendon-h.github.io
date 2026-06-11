@@ -1,2 +1,5 @@
 node_modules/
 .superpowers/
+.paar-traces/
+.paar-runs/
+docs/*.docx

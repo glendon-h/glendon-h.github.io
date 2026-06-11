@@ -6,16 +6,13 @@ function toolCallsToOpsDetailed(toolCalls) {
   const ops = [];
   const errors = [];
   for (const call of toolCalls || []) {
-    const name = call?.function?.name;
-    let args;
-    try {
-      args = JSON.parse(call?.function?.arguments || "{}");
-    } catch (err) {
-      errors.push(`tool ${name || "?"}: invalid arguments JSON (${err.message})`);
+    const name = call?.name;
+    if (call?.error || !call?.args || typeof call.args !== "object") {
+      errors.push(`tool ${name || "?"}: ${call?.error || "missing parsed args"}`);
       continue;
     }
     try {
-      const op = translate(name, args);
+      const op = translate(name, call.args);
       if (op) ops.push(op);
     } catch (err) {
       errors.push(`tool ${name}: ${err.message}`);
@@ -114,9 +111,10 @@ async function runScribe(scribeView, { providerCall, model, maxTokens = 1500, te
     system,
     messages: [{ role: "user", content: userPayload }],
     tools,
-    tool_choice: "auto",
-    max_tokens: maxTokens,
-    temperature
+    toolChoice: "auto",
+    maxTokens,
+    temperature,
+    role: "scribe"
   });
 
   const rawToolCalls = result.toolCalls || [];

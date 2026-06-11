@@ -4,18 +4,15 @@ const { toolCallsToOps } = require("../../engine/scribe");
 
 test("upsert_node tool call becomes upsertNode op with evidenceDetail and bucketed legs", () => {
   const ops = toolCallsToOps([{
-    type: "function",
-    function: {
-      name: "upsert_node",
-      arguments: JSON.stringify({
-        trunk: "skills",
-        branch: "skills.design",
-        label: "Tunnel vision",
-        evidence: [
-          { leg: "limitation", summary: "Self-identified tendency", anchor: "I get tunnel vision", source: "user_quote" },
-          { leg: "external", summary: "Colleague better at scoping", source: "interviewer_observation" }
-        ]
-      })
+    name: "upsert_node",
+    args: {
+      trunk: "skills",
+      branch: "skills.design",
+      label: "Tunnel vision",
+      evidence: [
+        { leg: "limitation", summary: "Self-identified tendency", anchor: "I get tunnel vision", source: "user_quote" },
+        { leg: "external", summary: "Colleague better at scoping", source: "interviewer_observation" }
+      ]
     }
   }]);
   assert.equal(ops.length, 1);
@@ -31,16 +28,13 @@ test("upsert_node tool call becomes upsertNode op with evidenceDetail and bucket
 
 test("upsert_node with id preserves it", () => {
   const ops = toolCallsToOps([{
-    type: "function",
-    function: {
-      name: "upsert_node",
-      arguments: JSON.stringify({
-        id: "skills.skills.design.tunnel-vision",
-        trunk: "skills",
-        branch: "skills.design",
-        label: "Tunnel vision",
-        evidence: [{ leg: "limitation", summary: "x", source: "user_claim" }]
-      })
+    name: "upsert_node",
+    args: {
+      id: "skills.skills.design.tunnel-vision",
+      trunk: "skills",
+      branch: "skills.design",
+      label: "Tunnel vision",
+      evidence: [{ leg: "limitation", summary: "x", source: "user_claim" }]
     }
   }]);
   assert.equal(ops[0].node.id, "skills.skills.design.tunnel-vision");
@@ -48,11 +42,8 @@ test("upsert_node with id preserves it", () => {
 
 test("add_edge cross_trunk without note is dropped with an error", () => {
   const result = toolCallsToOpsDetailed([{
-    type: "function",
-    function: {
-      name: "add_edge",
-      arguments: JSON.stringify({ source: "a", target: "b", kind: "cross_trunk" })
-    }
+    name: "add_edge",
+    args: { source: "a", target: "b", kind: "cross_trunk" }
   }]);
   assert.equal(result.ops.length, 0);
   assert.equal(result.errors.length, 1);
@@ -61,11 +52,8 @@ test("add_edge cross_trunk without note is dropped with an error", () => {
 
 test("log_hypothesis tool call becomes logHypothesis op", () => {
   const ops = toolCallsToOps([{
-    type: "function",
-    function: {
-      name: "log_hypothesis",
-      arguments: JSON.stringify({ type: "tension", text: "X", evidence: "Y" })
-    }
+    name: "log_hypothesis",
+    args: { type: "tension", text: "X", evidence: "Y" }
   }]);
   assert.equal(ops[0].op, "logHypothesis");
   assert.equal(ops[0].hypothesis.type, "tension");
@@ -75,11 +63,8 @@ test("log_hypothesis tool call becomes logHypothesis op", () => {
 
 test("propose_experiment tool call becomes proposeExperiment op", () => {
   const ops = toolCallsToOps([{
-    type: "function",
-    function: {
-      name: "propose_experiment",
-      arguments: JSON.stringify({ text: "Probe Z", target_node_id: "n1", time_horizon: "this-week" })
-    }
+    name: "propose_experiment",
+    args: { text: "Probe Z", target_node_id: "n1", time_horizon: "this-week" }
   }]);
   assert.equal(ops[0].op, "proposeExperiment");
   assert.equal(ops[0].experiment.targetNodeId, "n1");
@@ -88,11 +73,8 @@ test("propose_experiment tool call becomes proposeExperiment op", () => {
 
 test("note_memory tool call becomes memory op", () => {
   const ops = toolCallsToOps([{
-    type: "function",
-    function: {
-      name: "note_memory",
-      arguments: JSON.stringify({ text: "M", kind: "pattern" })
-    }
+    name: "note_memory",
+    args: { text: "M", kind: "pattern" }
   }]);
   assert.equal(ops[0].op, "memory");
   assert.equal(ops[0].text, "M");
@@ -100,21 +82,18 @@ test("note_memory tool call becomes memory op", () => {
 });
 
 test("unknown tool name produces an error and no op", () => {
-  const result = toolCallsToOpsDetailed([{
-    type: "function",
-    function: { name: "do_a_thing", arguments: "{}" }
-  }]);
+  const result = toolCallsToOpsDetailed([{ name: "do_a_thing", args: {} }]);
   assert.equal(result.ops.length, 0);
   assert.equal(result.errors.length, 1);
 });
 
-test("invalid arguments JSON produces an error and no op", () => {
-  const result = toolCallsToOpsDetailed([{
-    type: "function",
-    function: { name: "upsert_node", arguments: "not json" }
-  }]);
+test("tool call with provider parse error produces an error and no op", () => {
+  const result = toolCallsToOpsDetailed([
+    { name: "upsert_node", args: null, error: "invalid arguments JSON (Unexpected token)" }
+  ]);
   assert.equal(result.ops.length, 0);
   assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], /invalid arguments JSON/);
 });
 
 function toolCallsToOpsDetailed(calls) {
@@ -126,19 +105,19 @@ test("runScribe builds a request, calls provider, returns ops and rawToolCalls",
   const { runScribe } = require("../../engine/scribe");
   const fakeProvider = async (request) => {
     assert.ok(Array.isArray(request.tools));
-    assert.equal(request.tool_choice, "auto");
+    assert.equal(request.tools[0].function, undefined);   // neutral shape passed through
+    assert.equal(request.toolChoice, "auto");
+    assert.equal(request.role, "scribe");
+    assert.ok(typeof request.maxTokens === "number");
     assert.ok(request.messages[0].content.includes("latest exchange"));
     return {
       toolCalls: [{
-        type: "function",
-        function: {
-          name: "upsert_node",
-          arguments: JSON.stringify({
-            trunk: "skills",
-            branch: "skills.design",
-            label: "Tunnel vision",
-            evidence: [{ leg: "limitation", summary: "x", source: "user_claim" }]
-          })
+        name: "upsert_node",
+        args: {
+          trunk: "skills",
+          branch: "skills.design",
+          label: "Tunnel vision",
+          evidence: [{ leg: "limitation", summary: "x", source: "user_claim" }]
         }
       }]
     };

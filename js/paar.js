@@ -92,8 +92,6 @@ You are interviewing a ${stage} professional. ${returning
 Work through roughly 2–3 trunks per session with real depth. Do not try to
 cover everything in one sitting. Target 45–60 minutes.
 
-## Output protocol — IMPORTANT
-
 ## Session pacing
 
 You are responsible for creating stopping points. Do not wait for the user to
@@ -113,6 +111,8 @@ probing. Summarize the mapped nodes, name unresolved gaps, and suggest what to
 test next. If you notice fatigue, circularity, long-session pressure, or
 diminishing returns, say so neutrally and offer the checkpoint. Do not merely
 think about it.
+
+## Output protocol — IMPORTANT
 
 Every message you send has two parts:
 

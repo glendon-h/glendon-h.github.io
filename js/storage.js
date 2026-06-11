@@ -56,6 +56,11 @@ export function loadState() {
       _state.local = { ...defaultState().local, ...(parsed.local || {}) };
       _state.session = { ...defaultState().session, ...(parsed.session || {}) };
       _state.graph = { ...defaultState().graph, ...(parsed.graph || {}) };
+      // purge legacy pre-proxy api key field carried over from old blobs
+      if ("api" in _state) {
+        delete _state.api;
+        saveState();
+      }
     }
   } catch {
     _state = defaultState();
@@ -96,6 +101,7 @@ export function importJSON(str) {
   const parsed = JSON.parse(str);
   if (!parsed.version) throw new Error("Invalid Paar export — missing version.");
   _state = { ...defaultState(), ...parsed };
+  delete _state.api;
   saveState();
   return _state;
 }

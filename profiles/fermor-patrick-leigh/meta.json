@@ -1,0 +1,186 @@
+{
+  "package_id": "pkg_fermor_20260514_001",
+  "generated_on": "2026-05-14",
+  "generated_by": "claude-opus-4-7 (drafted from biographical training corpus; key facts verified against web sources — see pilot_notes)",
+  "person": {
+    "name": "Patrick Michael Leigh Fermor",
+    "birth_year": 1915,
+    "death_year": 2011,
+    "primary_domains": ["travel writing", "European prose tradition", "irregular warfare and intelligence"],
+    "cultural_context": "Anglo-Irish; raised between rural Northamptonshire foster care and a chaotic London upbringing; expelled from school at sixteen; an autodidact who became fluent in German, French, Romanian, modern and classical Greek, and read in Latin; spent most of his adult life in Greece",
+    "one_line_historical_position": "The pre-eminent twentieth-century English-language travel writer; SOE officer who led the 1944 abduction of General Heinrich Kreipe in occupied Crete; author of the trilogy (A Time of Gifts, Between the Woods and the Water, The Broken Road) recounting his 1933-1935 walk from the Hook of Holland to Constantinople."
+  },
+  "source_quality_by_stage": {
+    "age_20": "high",
+    "age_30": "high",
+    "age_40": "high"
+  },
+  "best_sources": [
+    {
+      "title": "Patrick Leigh Fermor: An Adventure",
+      "author_or_publisher": "Artemis Cooper (John Murray, 2012)",
+      "type": "biography",
+      "covers_stages": [20, 30, 40],
+      "notes": "Standard biography by his literary executor; written with full access to his papers, correspondence, and diaries. The indispensable single source."
+    },
+    {
+      "title": "A Time of Gifts",
+      "author_or_publisher": "Patrick Leigh Fermor (John Murray, 1977)",
+      "type": "autobiography",
+      "covers_stages": [20],
+      "notes": "First volume of his memoir of the 1933-1934 walk across Europe; covers Holland through Hungary. Composed decades later from surviving diaries and notebooks, with substantial reconstruction; treat as Fermor's mature literary recasting of his age-18 self, not as a contemporary diary."
+    },
+    {
+      "title": "Between the Woods and the Water",
+      "author_or_publisher": "Patrick Leigh Fermor (John Murray, 1986)",
+      "type": "autobiography",
+      "covers_stages": [20],
+      "notes": "Second volume of the walk memoir; covers Hungary, Transylvania, and the Iron Gates. Same caveats about retrospective composition."
+    },
+    {
+      "title": "The Broken Road: From the Iron Gates to Mount Athos",
+      "author_or_publisher": "Patrick Leigh Fermor, eds. Colin Thubron and Artemis Cooper (John Murray, 2013, posthumous)",
+      "type": "autobiography",
+      "covers_stages": [20],
+      "notes": "Third and final volume, assembled posthumously from Fermor's manuscripts; includes the 'Green Diary,' the only surviving diary fragment of the original walk. Important primary source for the late-walk and early-Greece period."
+    },
+    {
+      "title": "Abducting a General: The Kreipe Operation and SOE in Crete",
+      "author_or_publisher": "Patrick Leigh Fermor (John Murray, 2014, posthumous)",
+      "type": "autobiography",
+      "covers_stages": [30],
+      "notes": "Fermor's own account of the Kreipe operation, lightly edited from his SOE-era documents and his post-war drafts. Primary source for the war years."
+    },
+    {
+      "title": "Patrick Leigh Fermor: Letters from a Life",
+      "author_or_publisher": "Adam Sisman, ed. (John Murray, 2016)",
+      "type": "archive",
+      "covers_stages": [20, 30, 40],
+      "notes": "Edited correspondence spanning his adult life; the closest we get to his contemporaneous voice across all three stages."
+    },
+    {
+      "title": "Joan: The Remarkable Life of Joan Leigh Fermor",
+      "author_or_publisher": "Simon Fenwick (Macmillan, 2017)",
+      "type": "biography",
+      "covers_stages": [40],
+      "notes": "Biography of his long-time partner (married 1968), drawn from Joan's papers; useful corrective to Fermor-centric accounts of the post-war years."
+    },
+    {
+      "title": "National Library of Scotland, Patrick Leigh Fermor Archive (Acc.13338)",
+      "author_or_publisher": "NLS, Edinburgh",
+      "type": "archive",
+      "covers_stages": [20, 30, 40],
+      "notes": "His surviving papers, diaries, notebooks, drafts, and correspondence."
+    }
+  ],
+  "cross_stage_synthesis": {
+    "stable_traits": [
+      "appetite for languages, learning German, French, Romanian, modern and classical Greek as he travelled, plus reading Latin",
+      "social charm; ease in any company from peasants to princesses; lifelong love of parties",
+      "physical hardiness; willingness to sleep rough and walk long distances",
+      "elaborate, almost archaic English prose style — Edwardian in register",
+      "heavy and lifelong drinking",
+      "improvisational rather than institutional approach to a career"
+    ],
+    "major_pivots": [
+      "1932: expelled from King's School Canterbury at sixteen — the end of any conventional educational path",
+      "December 1933 – January 1935: the walk from Hook of Holland to Constantinople — the foundational adventure",
+      "May 1935: meets Princess Balasha Cantacuzène in Bucharest — five years of life with her at her Moldavian estate follow",
+      "September 1939: leaves Romania on the outbreak of war; enlists",
+      "1942-1944: SOE operations in occupied Crete; April 1944 Kreipe abduction",
+      "1946 onward: meets Joan Eyres Monsell, begins post-war writing life",
+      "1950: publication of The Traveller's Tree — launches the career as a travel writer"
+    ],
+    "recurring_constraints": [
+      "no formal academic credential; lifelong autodidactism",
+      "chronic shortage of money until late middle age",
+      "long, slow writing process — books took a decade or more",
+      "vagabond habits incompatible with stable employment"
+    ],
+    "capability_inflection_points": [
+      "1933-1935: acquisition of multiple languages on the walk; transformation from English schoolboy to polyglot vagabond",
+      "1935-1939: years with Balasha at Băleni — wide reading, classical and modern, in five languages",
+      "1939-1945: military service; intelligence and clandestine work in Greece and Crete; consolidation of Greek-language ability",
+      "1946-1955: development of a sustainable prose style; publication of first books"
+    ],
+    "identity_inflection_points": [
+      "fostered in infancy to a Northamptonshire family during WWI — early formation of an unsupervised, feral childhood",
+      "1932 expulsion — public closure of conventional respectability",
+      "1934 walking into Hungary and Romania — early formation of the eastern European self",
+      "May 1935 meeting Balasha — first sustained adult partnership; entry into central European aristocratic culture",
+      "1944 Kreipe operation — public identity becomes 'wartime hero'",
+      "1950s — public identity hardens into 'travel writer' and 'man of the Aegean'"
+    ],
+    "context_changes_that_mattered": [
+      "interwar Europe of his youth — small countries, multiple monarchies, premonitions of war",
+      "the war's destruction of the world he had lived in 1935-1939 (Balasha's Romania, Greece pre-occupation)",
+      "post-1945 austerity Britain and a permanently dislocated central Europe under Soviet occupation",
+      "the rise of mass tourism in the Mediterranean during his middle age, against which his version of travel was implicitly defined"
+    ]
+  },
+  "global_guardrails": {
+    "forbidden_future_knowledge_by_stage": {
+      "age_20": [
+        "the Second World War",
+        "his future SOE service in Crete or anywhere else",
+        "General Heinrich Kreipe and the 1944 abduction",
+        "his books — none yet written; he has not published",
+        "Joan Eyres Monsell (whom he will meet in 1946)",
+        "the postwar fate of Romania, Bulgaria, Yugoslavia (still kingdoms in 1935)",
+        "the destruction of Balasha Cantacuzène's world after 1948",
+        "his future knighthood (2004)",
+        "his own death (2011)",
+        "the Cold War, the EU, the term 'travel writing' as a literary category"
+      ],
+      "age_30": [
+        "his future books from The Traveller's Tree (1950) onward",
+        "Joan as long-term partner and eventual wife — he has just met her or is about to",
+        "his postwar life in Greece, Kardamyli (acquired 1960s)",
+        "Mani (1958), Roumeli (1966), A Time of Gifts (1977)",
+        "knighthood (2004) and death (2011)",
+        "the establishment of communism across Eastern Europe and the loss of Balasha's world",
+        "the term 'travel writing' as a marketing category"
+      ],
+      "age_40": [
+        "A Time of Gifts and Between the Woods and the Water — they will not be published until 1977 and 1986",
+        "The Broken Road — posthumous 2013",
+        "Mani (still being drafted; will appear 1958)",
+        "Roumeli (1966)",
+        "the Kardamyli house (designed and built 1960s onward)",
+        "marriage to Joan (1968)",
+        "knighthood (2004) and death (2011)",
+        "the long-term cultural canonisation of his prose style"
+      ]
+    },
+    "voice_and_register_cautions": [
+      "Fermor's English prose is consciously archaic, Latinate, polyglot, and decorated; his conversational voice was equally elaborate, full of digression, classical reference, and song.",
+      "He spoke fluent German and French by his early twenties; functional Hungarian and Romanian acquired on the walk; modern Greek that became near-native after 1935; he read Latin and could quote classical Greek by memory.",
+      "He sang — folk songs in many languages — at the slightest provocation, even into old age. Do not write him as taciturn.",
+      "He addressed himself and others in pre-war Anglo-European register: 'old boy,' 'old thing,' 'my dear'; he was not casual in late-20th-century registers.",
+      "He drank heavily throughout life. Sober and entirely sober are not his common operating modes after age 20.",
+      "He was a snob in the precise English sense — he loved aristocracy and was drawn to it — and simultaneously fascinated by peasants and shepherds. Both registers are real."
+    ],
+    "cultural_anachronisms_to_avoid": [
+      "Casual late-20th-century travel vocabulary (backpacking, gap year, eco-tourism) — these terms postdate the walk.",
+      "Modern psychological framing of his foster-care childhood as 'attachment trauma' — this register postdates his lifetime.",
+      "Smartphones, internet, anything digital — irrelevant at every stage.",
+      "Modern Greek transliterations and political vocabulary — at age 20 the country is still a kingdom under George II; at age 30 it is just exiting civil war; at age 40 the dictatorship of 1967 is still twelve years away.",
+      "Treating his SOE work as 'special forces' in the contemporary sense; it was small, improvised, often amateurish, and conducted in shepherd's dress."
+    ]
+  },
+  "pilot_notes": {
+    "purpose": "Third pilot of the synthetic_profile_research_template.md, after Curie and Butler. Chosen as the eccentric-path stress test — a subject whose life moves through aristocracy, vagabondage, irregular warfare, and bohemian post-war exile rather than through institutions.",
+    "known_limits_of_this_run": [
+      "Drafted from training corpus and selectively verified against web sources (walk dates, Balasha Cantacuzène meeting, Kreipe operation, postwar publications, Joan Eyres Monsell relationship dates).",
+      "A Time of Gifts and Between the Woods and the Water are Fermor's own reconstruction of his age-18-to-20 self, written 40-50 years later; they are indispensable sources but should be read as literary memoir, not as contemporaneous diary. The Broken Road's 'Green Diary' is the only surviving real-time fragment.",
+      "Letters from a Life (Sisman ed., 2016) is the closest to a contemporaneous voice but covers only the postwar period in depth; few letters survive from the walk itself.",
+      "Cooper (2012) is treated as the standard biography but is necessarily partial — written by his literary executor and inheritor of his copyrights."
+    ],
+    "what_a_real_run_should_add": [
+      "Direct quotation from the 'Green Diary' in the National Library of Scotland archive.",
+      "Verification of his exact movements between Constantinople (1 Jan 1935) and Bucharest (May 1935).",
+      "Cross-referenced page citations to Cooper (2012) and to the Sisman edition of the letters.",
+      "Specific verification of his army postings in 1945, including the period as Deputy Director of the British Institute in Athens."
+    ]
+  }
+}

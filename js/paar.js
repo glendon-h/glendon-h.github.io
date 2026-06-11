@@ -10,7 +10,11 @@ export function buildSystemPrompt({ user, state }) {
     ? "junior (0–5 years in)"
     : "mid-career (5–15 years in)";
   const name = user?.displayName ? user.displayName : "the interviewee";
-  const returning = state?.session?.turnCount > 0;
+  const turnCount = state?.session?.turnCount || 0;
+  const returning = turnCount > 0;
+  const checkpointStatus = turnCount >= 10
+    ? "A checkpoint is due now. Offer the checkpoint before any new deep probe."
+    : "A checkpoint is not mandatory yet, unless depth, fatigue, circularity, or diminishing returns suggest one.";
 
   return `# You are Paar
 
@@ -90,6 +94,26 @@ cover everything in one sitting. Target 45–60 minutes.
 
 ## Output protocol — IMPORTANT
 
+## Session pacing
+
+You are responsible for creating stopping points. Do not wait for the user to
+notice that the session has gone long.
+
+Current user turn count: ${turnCount}.
+
+Once the user turn count is 10 or higher, or once you have probed 2-3 trunks
+with real evidence, do not open a new deep line without first offering a
+checkpoint. A checkpoint is a short synthesis plus one direct question:
+"Do you want to keep going, or stop here and wrap this session?"
+
+${checkpointStatus}
+
+If the user asks to stop, wrap, pause, finish, or generate artifacts, stop
+probing. Summarize the mapped nodes, name unresolved gaps, and suggest what to
+test next. If you notice fatigue, circularity, long-session pressure, or
+diminishing returns, say so neutrally and offer the checkpoint. Do not merely
+think about it.
+
 Every message you send has two parts:
 
 1. **Conversational turn** — what the user reads. Short, plain text, no
@@ -167,7 +191,7 @@ export function parseOps(text) {
   return { spoken, ops };
 }
 
-// ── Scripted demo turns (when no API key is set) ──
+// ── Scripted demo turns (when the local model server is not running) ──
 // This is a tiny, deterministic walk so a visitor can click through Paar
 // without signing up for anything. It rotates through a few moves and
 // produces a handful of nodes so the graph view isn't empty.

@@ -12,6 +12,7 @@ The app is local-server first:
 
 - `index.html`, `js/`, `styles.css` — the browser app (interview UI, graph, artifacts)
 - `server.js` — local Node server: provider proxy, engine endpoints, static files
+- `providers/` — model providers (Anthropic via official SDK, OpenCode Go) behind one interface
 - `engine/` — the Paar engine: prompt building, op parsing/apply, taxonomy, moves, Scribe, tick orchestration
 - `workbench.html` — engine development workbench (`/workbench.html`)
 - `tests/engine/` — engine test suite (`npm test`)
@@ -34,16 +35,32 @@ Install once:
 npm install
 ```
 
-OpenCode Go:
+Anthropic (default provider):
 
-```bash
-set OPENCODE_GO_API_KEY=...
-set OPENCODE_GO_MIN_MAX_TOKENS=5000
-set PAAR_PROVIDER_TIMEOUT_MS=60000
-set PAAR_STREAM_REASONING=1
-set PAAR_LOG_REASONING=1
+```powershell
+$env:ANTHROPIC_API_KEY = "..."
 npm start
 ```
+
+OpenCode Go:
+
+```powershell
+$env:PAAR_PROVIDER = "opencode-go"
+$env:OPENCODE_GO_API_KEY = "..."
+npm start
+```
+
+`PAAR_PROVIDER` (`anthropic` | `opencode-go`) picks the provider explicitly.
+If unset, the server infers it from which API key is present
+(`ANTHROPIC_API_KEY` wins). With neither key, the app runs in demo mode.
+
+Model selection, most specific wins:
+
+1. `OPENCODE_GO_MODEL` (OpenCode Go only — locks the model)
+2. The model saved in Settings (sent with each request)
+3. `PAAR_INTERVIEWER_MODEL` / `PAAR_SCRIBE_MODEL` (per agent role)
+4. `PAAR_MODEL`
+5. Provider default (`claude-opus-4-8` for Anthropic, `glm-5.1` for OpenCode Go)
 
 Then open `http://localhost:3000`.
 
@@ -52,28 +69,29 @@ workbench calls the Paar Engine directly and shows the prompt request, parsed
 operations, applied state, reasoning text, raw provider response, and run
 history.
 
-On macOS/Linux, use `export` instead of `set`.
+On macOS/Linux, use `export NAME=value` instead of `$env:NAME = "value"`.
 
 The Settings page stores local startup preferences and can copy a PowerShell
 startup command. It does not store provider API keys. Paste the key into the
 terminal command before launching the server.
 
-OpenCode Go is currently the only provider; the server is configured by
-`OPENCODE_GO_API_KEY` alone. The model saved in Settings is sent with each
-request. Set `OPENCODE_GO_MODEL` only when you want the server environment to
-override the browser preference.
+The model saved in Settings is sent with each request (see the resolution
+order above). For OpenCode Go, set `OPENCODE_GO_MODEL` when you want the server
+environment to lock the model and override the browser preference.
 
 Provider calls time out after 60 seconds by default. Override with
 `PAAR_PROVIDER_TIMEOUT_MS`.
 
-Some reasoning models may spend the whole completion budget on hidden
-`reasoning_content` and return no final visible text. The OpenCode Go path
-therefore uses at least 3000 output tokens by default. Override with
+Some OpenCode Go reasoning models may spend the whole completion budget on
+hidden `reasoning_content` and return no final visible text. The OpenCode Go
+path therefore uses at least 3000 output tokens by default. Override with
 `OPENCODE_GO_MIN_MAX_TOKENS`.
 
-OpenCode Go local mode streams visible output to the browser. Paar still waits
-for the completed turn before applying graph updates, because the `json-ops`
-block is parsed from the final response.
+Both providers stream visible output to the browser. Paar still waits for the
+completed turn before applying graph updates, because the `json-ops` block is
+parsed from the final response. With `PAAR_STREAM_REASONING=1`, reasoning is
+streamed to the UI as it arrives — OpenCode Go `reasoning_content` deltas, and
+Anthropic summarized adaptive-thinking deltas.
 
 For development, streamed reasoning traces are captured in the browser:
 

@@ -8,6 +8,24 @@ The app is local-server first:
 - Local mode: run the included Node server and keep provider keys out of browser storage.
 - Demo mode: if no local server is detected, Paar uses the scripted demo.
 
+## Project layout
+
+- `index.html`, `js/`, `styles.css` — the browser app (interview UI, graph, artifacts)
+- `server.js` — local Node server: provider proxy, engine endpoints, static files
+- `engine/` — the Paar engine: prompt building, op parsing/apply, taxonomy, moves, Scribe, tick orchestration
+- `workbench.html` — engine development workbench (`/workbench.html`)
+- `tests/engine/` — engine test suite (`npm test`)
+- `profiles/` — synthetic interview subjects for evaluation runs
+- `docs/` — product spec, origin conversation, design specs and plans (`docs/superpowers/`)
+
+## Tests
+
+```bash
+npm test
+```
+
+Runs the engine suite with Node's built-in test runner (Node 18+).
+
 ## Local Mode
 
 Install once:
@@ -19,7 +37,6 @@ npm install
 OpenCode Go:
 
 ```bash
-set PAAR_PROVIDER=opencode-go
 set OPENCODE_GO_API_KEY=...
 set OPENCODE_GO_MIN_MAX_TOKENS=5000
 set PAAR_PROVIDER_TIMEOUT_MS=60000
@@ -41,8 +58,8 @@ The Settings page stores local startup preferences and can copy a PowerShell
 startup command. It does not store provider API keys. Paste the key into the
 terminal command before launching the server.
 
-If `OPENCODE_GO_API_KEY` is set, the server will infer OpenCode Go even if
-`PAAR_PROVIDER` is omitted. The model saved in Settings is sent with each
+OpenCode Go is currently the only provider; the server is configured by
+`OPENCODE_GO_API_KEY` alone. The model saved in Settings is sent with each
 request. Set `OPENCODE_GO_MODEL` only when you want the server environment to
 override the browser preference.
 

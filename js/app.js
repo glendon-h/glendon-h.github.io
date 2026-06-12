@@ -267,6 +267,7 @@ async function handleUserTurn(text) {
     console.error(err);
     paarSays(modelErrorMessage(err), []);
     renderTranscript();
+    if (els.chatStatus) els.chatStatus.textContent = "";
   } finally {
     showTyping(false);
     sending = false;
@@ -296,6 +297,10 @@ async function liveTurn(userText, stateToSend) {
   // Phase 2: scribe (background) — serialized so a later turn's scribe never
   // races ahead of an earlier one and forks the graph.
   const exchange = { user: userText, paar: result.text };
+  // Live singleton reference (not a clone): the scribe should send the freshest
+  // graph. Safe because interview turns are serial, the scribe chain is serial,
+  // and `exchange` below is snapshotted by value — so the scribe annotates the
+  // right exchange regardless of how far the transcript has advanced.
   const stateForScribe = getState();
   scribeChain = scribeChain.then(async () => {
     try {

@@ -276,25 +276,41 @@
       els.run.disabled = true;
       try {
         const state = JSON.parse(els.state.value);
-        const response = await fetch("/engine/turn", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
+        // interview (consume SSE, collect done payload)
+        const iRes = await fetch("/engine/interview", {
+          method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream" },
           body: JSON.stringify({
             model: els.model.value.trim(),
             maxTokens: Number(els.maxTokens.value),
             temperature: Number(els.temperature.value),
-            message: els.message.value,
-            state,
-            debug: true
+            message: els.message.value, state, debug: true
           })
         });
-        const run = await response.json();
-        renderRun(run);
-        if (!response.ok) throw new Error(run.error || `HTTP ${response.status}`);
-        els.state.value = JSON.stringify(run.stateAfter, null, 2);
+        const iText = await iRes.text();
+        let done = null;
+        for (const f of iText.split(/\r?\n\r?\n/)) {
+          const e = f.match(/^event:\s*(.+)$/m), d = f.match(/^data:\s*([\s\S]*)$/m);
+          if (e && d && e[1].trim() === "done") { try { done = JSON.parse(d[1]); } catch {} }
+        }
+        if (!iRes.ok || !done) throw new Error("interview failed");
+        let merged = { ...state, transcript: done.stateAfter.transcript,
+          session: { ...(state.session || {}), turnCount: done.stateAfter.session.turnCount } };
+        // scribe
+        const sRes = await fetch("/engine/scribe", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ model: els.model.value.trim(), exchange: { user: els.message.value, paar: done.text }, state: merged, debug: true })
+        });
+        const scribe = await sRes.json();
+        if (!sRes.ok) throw new Error(scribe.error || `HTTP ${sRes.status}`);
+        merged = { ...merged, graph: scribe.stateAfter.graph, hypotheses: scribe.stateAfter.hypotheses,
+          experiments: scribe.stateAfter.experiments, memory: scribe.stateAfter.memory,
+          session: { ...merged.session, currentFocus: scribe.stateAfter.session.currentFocus,
+                     moveHistory: scribe.stateAfter.session.moveHistory } };
+        renderRun({ parse: { spoken: done.text }, appliedOps: scribe.ops, rejectedOps: scribe.rejected, stateAfter: merged });
+        els.state.value = JSON.stringify(merged, null, 2);
         localStorage.setItem("paar.workbench.state", els.state.value);
         els.message.value = "";
-        setStatus(`Saved run ${run.id}`, "ok");
+        setStatus("Turn complete", "ok");
         await refreshRuns();
       } catch (err) {
         setStatus(err.message || String(err), "error");

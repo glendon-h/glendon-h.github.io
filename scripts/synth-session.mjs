@@ -7,7 +7,7 @@
 // The subject only ever sees its own ageN.md brief plus the meta.json
 // guardrails — never the engine internals, the taxonomy, or any rubric.
 //
-// Usage (server must already be running with a provider key + PAAR_SCRIBE_ENABLED=1):
+// Usage (server must already be running with a provider key):
 //   node scripts/synth-session.mjs [profile] [stage] [turns]
 //   npm run synth -- curie-marie age30 10
 //
@@ -58,6 +58,22 @@ async function post(path, body) {
   return r.json();
 }
 
+async function postInterview(body) {
+  const res = await fetch(BASE + "/engine/interview", {
+    method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`/engine/interview -> ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const text = await res.text();
+  let done = null;
+  for (const frame of text.split(/\r?\n\r?\n/)) {
+    const ev = frame.match(/^event:\s*(.+)$/m); const da = frame.match(/^data:\s*([\s\S]*)$/m);
+    if (ev && da && ev[1].trim() === "done") { try { done = JSON.parse(da[1]); } catch {} }
+  }
+  if (!done) throw new Error("interview stream had no done event");
+  return done;
+}
+
 // Subject turn: drive the role-play model through the generic /v1/messages endpoint.
 const subjectMsgs = [];
 async function subjectReply(promptFromInterviewer) {
@@ -73,18 +89,6 @@ async function subjectReply(promptFromInterviewer) {
   return text;
 }
 
-function opsSummary(run) {
-  const applied = run.appliedOps || [];
-  const byType = {};
-  for (const o of applied) byType[o.op] = (byType[o.op] || 0) + 1;
-  return {
-    legacyOps: (run.parse?.ops || []).length,
-    applied: applied.length,
-    appliedByType: byType,
-    parseErrors: run.parse?.errors || [],
-  };
-}
-
 console.log(`Subject: ${personName} (${PROFILE}/${STAGE})  |  turns: ${TURNS}  |  server: ${BASE}`);
 
 const opener =
@@ -94,11 +98,22 @@ let state = {};
 const log = [];
 
 for (let i = 1; i <= TURNS; i++) {
-  const run = await post("/engine/turn", { message: msg, state, debug: true });
-  const spoken = run.parse?.spoken || run.text || "";
-  state = run.stateAfter;
-  const s = opsSummary(run);
-  log.push({ turn: i, subject: msg, paar: spoken, ...s, latencyMs: run.latencyMs });
+  // interview (consume SSE, collect done payload)
+  const done = await postInterview({ message: msg, state, debug: true });
+  const spoken = done.text || "";
+  // merge interviewer-owned slices into local state
+  state = { ...state, transcript: done.stateAfter.transcript,
+            session: { ...(state.session || {}), turnCount: done.stateAfter.session.turnCount } };
+  // scribe (await it — the harness is sequential by design)
+  const scribe = await post("/engine/scribe", { exchange: { user: msg, paar: spoken }, state, debug: true });
+  state = { ...state, graph: scribe.stateAfter.graph, hypotheses: scribe.stateAfter.hypotheses,
+            experiments: scribe.stateAfter.experiments, memory: scribe.stateAfter.memory,
+            session: { ...state.session, currentFocus: scribe.stateAfter.session.currentFocus,
+                       moveHistory: scribe.stateAfter.session.moveHistory } };
+  const s = { legacyOps: 0, applied: (scribe.ops || []).length,
+              appliedByType: (scribe.ops || []).reduce((a, o) => { a[o.op] = (a[o.op]||0)+1; return a; }, {}),
+              parseErrors: [] };
+  log.push({ turn: i, subject: msg, paar: spoken, ...s, latencyMs: null });
 
   console.log(`\n────────── TURN ${i} ──────────`);
   console.log(`SUBJECT: ${msg}`);

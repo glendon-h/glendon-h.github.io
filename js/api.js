@@ -76,6 +76,37 @@ export async function callClaude({
   return extractText(await res.json());
 }
 
+export async function callInterview({ model, message, state, onDelta, onReasoning, signal }) {
+  const mode = window.__paarMode || await detectMode();
+  if (mode !== "local") throw new Error("Local server is not running. Start `npm start` and reload Paar.");
+  const res = await fetch("/engine/interview", {
+    method: "POST",
+    headers: { "content-type": "application/json", "accept": "text/event-stream" },
+    body: JSON.stringify({ model, message, state }),
+    signal
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    if (res.status === 503) throw new Error("Local server is running but its model provider key is not configured.");
+    throw new Error(`/engine/interview ${res.status}: ${t.slice(0, 300)}`);
+  }
+  return readInterviewStream(res, { onDelta, onReasoning });
+}
+
+export async function callScribe({ model, exchange, state, signal }) {
+  const res = await fetch("/engine/scribe", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model, exchange, state }),
+    signal
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`/engine/scribe ${res.status}: ${t.slice(0, 300)}`);
+  }
+  return res.json(); // { ops, sessionComplete, usage, stateAfter }
+}
+
 async function readMessageStream(res, { onDelta, onReasoning }) {
   if (!res.body) throw new Error("Streaming response did not include a readable body.");
 
@@ -140,6 +171,35 @@ function handleStreamFrame(frame, { onDelta, onReasoning }) {
   if (event === "done") return { done: true, doneText: data.text || "" };
   if (event === "error") return { error: data.message || "Model stream failed" };
   return {};
+}
+
+async function readInterviewStream(res, { onDelta, onReasoning }) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let done = null;
+  let errorMsg = null;
+  while (true) {
+    const { value, done: streamDone } = await reader.read();
+    if (streamDone) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() || "";
+    for (const frame of frames) {
+      const evMatch = frame.match(/^event:\s*(.+)$/m);
+      const dataMatch = frame.match(/^data:\s*([\s\S]*)$/m);
+      if (!dataMatch) continue;
+      const event = evMatch ? evMatch[1].trim() : "message";
+      let data; try { data = JSON.parse(dataMatch[1]); } catch { continue; }
+      if (event === "delta" && data.text) onDelta?.(data.text);
+      else if (event === "reasoning" && data.text) onReasoning?.(data.text);
+      else if (event === "done") done = data;
+      else if (event === "error") errorMsg = data.message || "Interviewer stream error";
+    }
+  }
+  if (errorMsg) throw new Error(errorMsg);
+  if (!done) throw new Error("Interviewer stream ended without a done event");
+  return done; // { text, stateAfter, provider, model }
 }
 
 function extractText(data) {

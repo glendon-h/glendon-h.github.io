@@ -15,6 +15,12 @@ degrading interview quality. This completes Step 1 of the multi-agent migration
 implementation to match the spec's hot-path principle ("latency belongs to the
 interviewer; everything else runs around it").
 
+It also **unifies two divergent engines**: the live browser interview is migrated
+onto the server engine (which alone has the Scribe), so the improvements actually
+reach users instead of only the eval path. Demo mode stays client-side. The
+migration preserves Paar's local-first guarantees: state stays in the browser and
+server-side persistence becomes opt-in (§3.6).
+
 ## 2. Motivation (evidence)
 
 A 10-turn synthetic session (Marie Curie, age 30, via `npm run synth`) plus a code
@@ -41,8 +47,39 @@ trace established:
   interviewer system prompt mutates every turn (live turn count baked into the body),
   so even automatic prefix caching cannot hit. Interviewer turns are input-dominated
   (~1697 input vs 90 output tokens), so this is the single largest cost lever.
+- **The browser runs a second, divergent engine.** The live interview path in `js/`
+  (`js/app.js#liveTurn`, `js/paar.js` with its own `buildSystemPrompt`/`parseOps`,
+  `js/taxonomy.js`, `js/moves.js`) reimplements prompt-building, json-ops parsing, and
+  op application client-side and calls `/v1/messages` as a dumb model proxy — it
+  **never touches the Scribe**. All Scribe / evidence-anchor / provider work lives in
+  the *server* engine (`engine/*`, `/engine/turn`), exercised only by `workbench.html`
+  and the synth harness. The two have drifted; the live product still runs the legacy
+  single-agent path. Improving the server engine alone would not reach real users.
 
 ## 3. Architecture
+
+### 3.0 Unify on the server engine (foundation)
+
+The live browser interview currently does not use the server engine at all:
+`js/app.js#liveTurn` builds the prompt with `js/paar.js#buildSystemPrompt`, calls
+`/v1/messages` as a raw model proxy, parses json-ops with `js/paar.js#parseOps`, and
+applies them with `js/app.js#applyOps` — a complete client-side reimplementation with
+no Scribe. This cutover therefore *first* migrates the live path onto the server engine:
+
+- The browser's live turn calls `/engine/interview` then `/engine/scribe` (the
+  orchestration in §3.3) instead of `/v1/messages`.
+- The client-side **live-path** engine duplication is removed: `liveTurn`'s use of the
+  client `buildSystemPrompt`/`parseOps`, and the `js/taxonomy.js` / `js/moves.js` mirrors
+  if they become unused.
+- **Demo mode stays client-side.** Demo mode exists for when no server is present
+  (static hosting). It runs a scripted `DEMO_SCRIPT` with no model call, and must keep a
+  minimal client-side op-application path. The client engine shrinks to *demo-only*; it
+  is not deleted wholesale.
+- `workbench.html` and the synth harness already use the server engine; they update from
+  `/engine/turn` to the split endpoints and keep working.
+
+This is what makes the Scribe, caching, and async actually reach users rather than only
+the eval path.
 
 ### 3.1 Two stateless endpoints
 
@@ -109,6 +146,28 @@ end-of-session) in the Scribe, beside `note_memory`.
 When `sessionComplete` is observed, the client stops soliciting further turns, flushes
 the Scribe queue, and proceeds to artifacts.
 
+### 3.6 Privacy: client-side-only data and opt-in persistence
+
+Migrating the live path onto the server engine must not weaken Paar's local-first
+guarantees:
+
+- **State stays in the browser.** The server remains stateless per request — state in,
+  `stateAfter` out, nothing retained between requests. No server database or session
+  store is introduced.
+- **Server-side persistence becomes opt-in, default OFF.** Today `/engine/turn`
+  unconditionally writes `writeRun()` → `.paar-runs/` and `persistTick()` →
+  `.paar-traces/`, persisting the full interview to server disk. That is correct for
+  developer/eval tools but unacceptable for real user sessions. The `/engine/interview`
+  and `/engine/scribe` handlers persist runs/traces **only** when explicitly enabled
+  (a `PAAR_TRACE=1` env flag and/or a per-request `debug: true`). The workbench and synth
+  harness enable it; the browser does not, so a normal user session writes nothing to
+  server disk.
+- **Keys stay server-side** (unchanged).
+
+Stated for honesty (unchanged property): the model provider necessarily receives prompt
+text to generate a reply. "Client-side only" means Paar keeps no copy, not that text
+never transits the provider.
+
 ## 4. Provider-agnostic caching
 
 ### 4.1 One discipline, two mechanisms
@@ -174,19 +233,31 @@ performance" guarantee.
   text"; the `"missing json-ops block"` error path disappears.
 - `server.js`: the `PAAR_SCRIBE_ENABLED` flag and its gate — the Scribe is now mandatory;
   the legacy `parseOps`-derived `opsToApply` and merge wiring.
+- `js/` live-path duplication: `js/app.js#liveTurn`'s use of client-side
+  `buildSystemPrompt`/`parseOps`, and the `js/taxonomy.js` / `js/moves.js` mirrors once
+  unused. The demo-mode client path is **retained** (§3.0) — removal is scoped to the
+  live-path engine reimplementation only.
 
 ## 7. Contract change
 
-`/engine/turn` → `/engine/interview` + `/engine/scribe`. Update call sites in
-`js/app.js` and `workbench.html`, server routing, `/health` reporting if affected, and
-the README. This is a deliberate revision of the Phase 2 "frozen browser contract"; both
-sides are owned.
+`/engine/turn` is replaced by `/engine/interview` + `/engine/scribe`. The browser's live
+path **moves onto** these endpoints (§3.0) — it previously used `/v1/messages` directly.
+`workbench.html` updates from `/engine/turn` to the split endpoints. The synth harness
+updates likewise (subject role-play still via `/v1/messages`; interviewer via
+`/engine/interview`; graph via `/engine/scribe`). `/v1/messages` remains available as a
+raw proxy. `/health` reporting and the README update accordingly. This is a deliberate
+revision of the Phase 2 "frozen browser contract"; both sides are owned.
 
 ## 8. Testing & acceptance
 
 - **Unit:** prefix/tail split in `prompt.js`; per-provider cache translation
   (Anthropic markers, OpenCode passthrough/no-op); `usage.cachedInputTokens`
   normalization; the new `note_turn` Scribe tool (move/focus/sessionComplete).
+- **Persistence gating:** `/engine/interview` and `/engine/scribe` write nothing to
+  `.paar-runs/` / `.paar-traces/` by default; they persist only when `PAAR_TRACE=1` or
+  `debug: true` is set. Cover both the off (default) and on cases.
+- **Demo mode:** the client-side scripted demo path still applies ops and renders with no
+  server present (regression guard for the §3.0 client-engine shrink).
 - **Integration (acceptance vehicle = `npm run synth`):** run a Curie session and assert
   1. interviewer latency is decoupled from the Scribe (interview response returns before
      the Scribe completes),
@@ -201,10 +272,16 @@ sides are owned.
 
 1. **Caching** (prompt prefix/tail split + provider translation + usage normalization) —
    independent and shippable on its own; no behavior change to graph writing.
-2. **Re-home focus/move/session-end into the Scribe** (`note_turn`) — must land *before*
-   step 3 or the focus/move UI regresses.
-3. **Endpoint split + async client orchestration** — the largest single piece.
-4. **Remove json-ops / mergeOps / `PAAR_SCRIBE_ENABLED`** — the final cutover, safe once
+2. **Persistence gating** — make `writeRun`/`persistTick` opt-in (`PAAR_TRACE=1` /
+   `debug: true`), default OFF. Small, and a prerequisite for safely routing the browser
+   through the server engine (§3.6).
+3. **Re-home focus/move/session-end into the Scribe** (`note_turn`) — must land *before*
+   step 6 or the focus/move UI regresses.
+4. **Endpoint split** — add `/engine/interview` + `/engine/scribe` (async server
+   handlers), keeping `/engine/turn` temporarily so nothing breaks mid-migration.
+5. **Migrate the live browser path + workbench + harness onto the split endpoints**;
+   shrink the client engine to demo-only (§3.0). Remove `/engine/turn`.
+6. **Remove json-ops / mergeOps / `PAAR_SCRIBE_ENABLED`** — the final cutover, safe once
    the Scribe owns everything the legacy path did.
 
 ## 10. Non-goals
@@ -217,6 +294,10 @@ sides are owned.
 - **Not a new state model.** State shape is unchanged except that graph-writing fields
   are populated by the Scribe rather than legacy ops.
 - **Not transcript summarization.** Explicitly rejected (§4.4).
+- **Not removing demo mode.** The client-side scripted demo path is retained for
+  serverless/static hosting (§3.0); only the live-path client engine is removed.
+- **Not adding server-side persistence of user data.** Persistence stays opt-in for
+  dev/eval only (§3.6); no database or user-session store is introduced.
 
 ## 11. Open questions
 

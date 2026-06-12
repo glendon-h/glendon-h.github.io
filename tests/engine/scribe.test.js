@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { toolCallsToOps } = require("../../engine/scribe");
+const { toolCallsToOps, runScribe } = require("../../engine/scribe");
 
 test("upsert_node tool call becomes upsertNode op with evidenceDetail and bucketed legs", () => {
   const ops = toolCallsToOps([{
@@ -132,4 +132,46 @@ test("runScribe builds a request, calls provider, returns ops and rawToolCalls",
   assert.equal(result.ops.length, 1);
   assert.equal(result.ops[0].node.trunk, "skills");
   assert.equal(result.rawToolCalls.length, 1);
+});
+
+test("note_turn yields move + focus ops", () => {
+  const ops = toolCallsToOps([{
+    name: "note_turn",
+    args: { move: "evidence", focus: { trunk: "skills", branch: "skills.analysis", node_id: "n1" } }
+  }]);
+  const move = ops.find(o => o.op === "move");
+  const focus = ops.find(o => o.op === "focus");
+  assert.equal(move.id, "evidence");
+  assert.equal(move.trunk, "skills");
+  assert.equal(focus.nodeId, "n1");
+  assert.equal(focus.trunk, "skills");
+  assert.equal(focus.branch, "skills.analysis");
+});
+
+test("note_turn with only move yields a single move op", () => {
+  const ops = toolCallsToOps([{ name: "note_turn", args: { move: "comparison" } }]);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, "move");
+  assert.equal(ops[0].id, "comparison");
+});
+
+test("runScribe surfaces sessionComplete from note_turn", async () => {
+  const fakeProvider = async () => ({
+    toolCalls: [{ name: "note_turn", args: { session_complete: true } }],
+    model: "m", usage: null
+  });
+  const result = await runScribe(
+    { lastExchange: { user: "x", paar: "y" }, existingNodeIndex: [], openHypotheses: [], taxonomy: { trunks: [] } },
+    { providerCall: fakeProvider, model: "m" }
+  );
+  assert.equal(result.sessionComplete, true);
+});
+
+test("runScribe sessionComplete defaults false with no note_turn", async () => {
+  const fakeProvider = async () => ({ toolCalls: [], model: "m", usage: null });
+  const result = await runScribe(
+    { lastExchange: { user: "x", paar: "y" }, existingNodeIndex: [], openHypotheses: [], taxonomy: { trunks: [] } },
+    { providerCall: fakeProvider, model: "m" }
+  );
+  assert.equal(result.sessionComplete, false);
 });

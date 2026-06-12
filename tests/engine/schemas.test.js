@@ -10,10 +10,10 @@ test("allBranches returns a flat array of every trunk.branch value", () => {
   assert.equal(branches.length, 6 + 7 + 6 + 7 + 6 + 6); // sum from taxonomy.js
 });
 
-test("buildScribeTools returns the five tools with correct names", () => {
+test("buildScribeTools returns the six tools with correct names", () => {
   const tools = buildScribeTools();
   const names = tools.map(t => t.name).sort();
-  assert.deepEqual(names, ["add_edge", "log_hypothesis", "note_memory", "propose_experiment", "upsert_node"]);
+  assert.deepEqual(names, ["add_edge", "log_hypothesis", "note_memory", "note_turn", "propose_experiment", "upsert_node"]);
 });
 
 test("buildScribeTools returns neutral shape (no OpenAI function envelope)", () => {
@@ -73,4 +73,13 @@ test("propose_experiment requires text, target_node_id, time_horizon", () => {
     exp.parameters.properties.time_horizon.enum.sort(),
     ["this-month", "this-quarter", "this-week"]
   );
+});
+
+test("buildScribeTools includes note_turn with move/focus/session_complete", () => {
+  const tools = buildScribeTools();
+  const noteTurn = tools.find(t => t.name === "note_turn");
+  assert.ok(noteTurn, "note_turn tool present");
+  assert.ok(noteTurn.parameters.properties.move);
+  assert.ok(noteTurn.parameters.properties.focus);
+  assert.ok(noteTurn.parameters.properties.session_complete);
 });

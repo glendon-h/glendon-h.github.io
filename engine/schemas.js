@@ -121,6 +121,34 @@ function buildScribeTools() {
         },
         required: ["text", "kind"]
       }
+    },
+    {
+      name: "note_turn",
+      description:
+        "Record session-process facts about the exchange you just read: which sobering move Paar made, which node is now in focus, and whether the session has wrapped. This is descriptive bookkeeping (what happened), not a directive. Emit at most once per exchange. Omit fields that don't apply.",
+      parameters: {
+        type: "object",
+        properties: {
+          move: {
+            type: "string",
+            enum: ["evidence", "origin", "comparison", "transferability", "cost", "obsolescence", "falsifiability", "avoidance", "contradiction"],
+            description: "The sobering move Paar made this turn, if identifiable."
+          },
+          focus: {
+            type: "object",
+            description: "The node Paar is now focused on.",
+            properties: {
+              trunk: { type: "string" },
+              branch: { type: "string" },
+              node_id: { type: "string", description: "An id from existing_node_index, or the id you just upserted." }
+            }
+          },
+          session_complete: {
+            type: "boolean",
+            description: "True only if this exchange was a wrap/close (Paar delivered a closing synthesis or the user asked to stop/finish)."
+          }
+        }
+      }
     }
   ];
 }

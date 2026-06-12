@@ -13,7 +13,8 @@ function toolCallsToOpsDetailed(toolCalls) {
     }
     try {
       const op = translate(name, call.args);
-      if (op) ops.push(op);
+      if (Array.isArray(op)) ops.push(...op);
+      else if (op) ops.push(op);
     } catch (err) {
       errors.push(`tool ${name}: ${err.message}`);
     }
@@ -28,6 +29,7 @@ function translate(name, args) {
     case "log_hypothesis":     return translateLogHypothesis(args);
     case "propose_experiment": return translateProposeExperiment(args);
     case "note_memory":        return translateNoteMemory(args);
+    case "note_turn":          return translateNoteTurn(args);
     default: throw new Error(`unknown tool "${name}"`);
   }
 }
@@ -97,6 +99,17 @@ function translateNoteMemory(args) {
   return { op: "memory", text: args.text, kind: args.kind, nodeRef: args.node_ref || null };
 }
 
+function translateNoteTurn(args) {
+  const ops = [];
+  if (args.move) {
+    ops.push({ op: "move", id: args.move, trunk: args.focus?.trunk || null, branch: args.focus?.branch || null });
+  }
+  if (args.focus?.node_id) {
+    ops.push({ op: "focus", trunk: args.focus.trunk || null, branch: args.focus.branch || null, nodeId: args.focus.node_id });
+  }
+  return ops; // array; toolCallsToOpsDetailed flattens
+}
+
 module.exports = { toolCallsToOps, toolCallsToOpsDetailed };
 
 const { buildScribeTools } = require("./schemas");
@@ -119,9 +132,11 @@ async function runScribe(scribeView, { providerCall, model, maxTokens = 1500, te
 
   const rawToolCalls = result.toolCalls || [];
   const { ops, errors } = toolCallsToOpsDetailed(rawToolCalls);
+  const sessionComplete = rawToolCalls.some(c => c?.name === "note_turn" && c.args?.session_complete === true);
   return {
     ops,
     errors,
+    sessionComplete,
     rawToolCalls,
     model: result.model,
     usage: result.usage || null,

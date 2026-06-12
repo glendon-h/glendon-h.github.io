@@ -25,16 +25,7 @@ Three-leg stopping rule:
 Three legs means demonstrated. Two means inferred. One means low confidence. Zero/refusal means needs more evidence.
 
 Taxonomy:
-${TRUNKS.map(t => `- ${t.label} (${t.id}): ${t.branches.join(", ")}`).join("\n")}
-
-Output protocol:
-Every response must contain visible conversational text followed by a final fenced json-ops block:
-
-\`\`\`json-ops
-[]
-\`\`\`
-
-Valid ops are focus, upsertNode, addEdge, move, logHypothesis, proposeExperiment, and memory. Do not explain the json-ops block to the user.`;
+${TRUNKS.map(t => `- ${t.label} (${t.id}): ${t.branches.join(", ")}`).join("\n")}`;
 }
 
 function buildDynamicTail({ user = {}, state = {} } = {}) {

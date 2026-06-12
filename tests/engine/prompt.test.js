@@ -13,6 +13,11 @@ test("buildStaticPrefix is constant regardless of state (cacheable)", () => {
   assert.doesNotMatch(a, /checkpoint is due now/);
 });
 
+test("static prefix no longer instructs a json-ops block", () => {
+  assert.doesNotMatch(buildStaticPrefix(), /json-ops/);
+  assert.doesNotMatch(buildStaticPrefix(), /Output protocol/);
+});
+
 test("buildDynamicTail varies with turn count", () => {
   const early = buildDynamicTail({ user: {}, state: { session: { turnCount: 1 } } });
   const late = buildDynamicTail({ user: {}, state: { session: { turnCount: 10 } } });

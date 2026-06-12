@@ -2,13 +2,12 @@ const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { buildSystemBlocks } = require("./engine/prompt");
-const { parseOps } = require("./engine/parse");
 const { normalizeState, toMessages } = require("./engine/state");
 const { applyOpsToState } = require("./engine/apply");
 const { writeRun, listRuns, readRun } = require("./engine/run-log");
 const { deriveScribeView } = require("./engine/views");
 const { runScribe } = require("./engine/scribe");
-const { buildTick, mergeOps, persistTick } = require("./engine/tick");
+const { buildTick, persistTick } = require("./engine/tick");
 const { resolveProvider, resolveModel } = require("./providers");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -51,10 +50,6 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/v1/messages") {
       return handleMessages(req, res, { stream: url.searchParams.get("stream") === "1" });
-    }
-
-    if (req.method === "POST" && url.pathname === "/engine/turn") {
-      return handleEngineTurn(req, res);
     }
 
     if (req.method === "POST" && url.pathname === "/engine/interview") {
@@ -194,125 +189,6 @@ function makeSseSink(res, provider, request) {
   };
 }
 
-async function handleEngineTurn(req, res) {
-  let body;
-  try {
-    body = JSON.parse(await readBody(req));
-  } catch (err) {
-    return json(res, 400, { error: err.message || "Invalid JSON body" });
-  }
-
-  const provider = resolveProvider();
-  const stateBefore = normalizeState(body.state || {});
-  const message = String(body.message || "").trim();
-  if (message) {
-    stateBefore.transcript.push({ role: "user", content: message, ts: Date.now() });
-    stateBefore.session.turnCount += 1;
-  }
-
-  const system = buildSystemBlocks({ user: stateBefore.user, state: stateBefore });
-  const messages = toMessages(stateBefore.transcript);
-  const role = "interviewer";
-  const model = resolveModel({ role, requestedModel: body.model || stateBefore.local?.model, provider });
-  const request = {
-    model,
-    system,
-    messages,
-    maxTokens: Number(body.maxTokens || body.max_tokens || 1800),
-    temperature: body.temperature === undefined ? 0.55 : Number(body.temperature),
-    role
-  };
-
-  const persist = TRACE_PERSIST || body.debug === true;
-
-  if (!provider.configured) {
-    const run = await writeRun({
-      provider: provider.id,
-      model,
-      request: redactEngineRequest(request),
-      stateBefore,
-      stateAfter: stateBefore,
-      error: `${provider.envKey} not set`
-    }, { persist });
-    return json(res, 503, run);
-  }
-
-  try {
-    const providerResult = await provider.complete(request);
-    const parse = parseOps(providerResult.text);
-    let opsToApply = parse.ops;
-    let scribeResult = null;
-    let mergeResult = null;
-    const tick = buildTick({ userMessage: message, state: stateBefore });
-
-    if (SCRIBE_ENABLED) {
-      try {
-        const scribeView = deriveScribeView(stateBefore, {
-          user: message,
-          paar: parse.spoken
-        });
-        const scribeModel = resolveModel({ role: "scribe", requestedModel: body.model || stateBefore.local?.model, provider });
-        scribeResult = await runScribe(scribeView, {
-          providerCall: (req) => provider.complete(req),
-          model: scribeModel
-        });
-        mergeResult = mergeOps(parse.ops, scribeResult.ops);
-        opsToApply = mergeResult.ops;
-      } catch (scribeErr) {
-        console.warn("Scribe run failed, falling back to legacy ops:", scribeErr.message);
-        scribeResult = { error: scribeErr.message };
-      }
-    }
-
-    const applied = applyOpsToState(stateBefore, opsToApply);
-    const stateAfter = applied.state;
-    stateAfter.transcript.push({
-      role: "paar",
-      content: parse.spoken,
-      raw: providerResult.text,
-      ts: Date.now()
-    });
-
-    tick.paarText = parse.spoken;
-    tick.legacyOps = parse.ops;
-    tick.scribe = scribeResult;
-    tick.merge = mergeResult;
-    tick.applied = applied.applied;
-    tick.rejected = applied.rejected;
-    if (persist) {
-      await persistTick(tick).catch(err => console.warn("Tick persist failed:", err.message));
-    }
-
-    const run = await writeRun({
-      provider: provider.id,
-      model: providerResult.model || model,
-      request: redactEngineRequest(request),
-      stateBefore,
-      stateAfter,
-      rawResponse: redactProviderPayload(providerResult.raw),
-      text: providerResult.text,
-      reasoningText: providerResult.reasoningText || "",
-      usage: providerResult.usage || null,
-      latencyMs: providerResult.latencyMs,
-      parse,
-      appliedOps: applied.applied,
-      rejectedOps: applied.rejected
-    }, { persist });
-    return json(res, 200, run);
-  } catch (err) {
-    const run = await writeRun({
-      provider: provider.id,
-      model,
-      request: redactEngineRequest(request),
-      stateBefore,
-      stateAfter: stateBefore,
-      error: err.message || "Engine turn failed",
-      status: Number(err.status || 502)
-    }, { persist });
-    return json(res, Number(err.status || 502), run);
-  }
-}
-
 async function handleInterview(req, res) {
   let body;
   try { body = JSON.parse(await readBody(req)); }
@@ -447,13 +323,6 @@ function redactEngineRequest(request) {
     max_tokens: request.maxTokens,
     temperature: request.temperature
   };
-}
-
-function redactProviderPayload(data) {
-  if (!data || typeof data !== "object") return data;
-  const copy = JSON.parse(JSON.stringify(data));
-  if (copy.usage) return { ...copy, usage: copy.usage };
-  return copy;
 }
 
 async function writeTraceLog(entry) {

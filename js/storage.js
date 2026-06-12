@@ -225,6 +225,34 @@ export function addMemory(entry) {
   saveState();
 }
 
+// Merge the interviewer-owned slices (transcript, session.turnCount) from a
+// /engine/interview result into the current state, preserving everything else.
+export function mergeInterviewResult(stateAfter) {
+  const s = loadState();
+  if (stateAfter?.transcript) s.transcript = stateAfter.transcript;
+  if (stateAfter?.session && typeof stateAfter.session.turnCount === "number") {
+    s.session.turnCount = stateAfter.session.turnCount;
+  }
+  saveState();
+  return s;
+}
+
+// Merge the Scribe-owned slices from a /engine/scribe result. Touches only the
+// Scribe's fields, so a late/stale response can never clobber transcript/turnCount.
+export function mergeScribeResult(stateAfter) {
+  const s = loadState();
+  if (stateAfter?.graph) s.graph = stateAfter.graph;
+  if (stateAfter?.hypotheses) s.hypotheses = stateAfter.hypotheses;
+  if (stateAfter?.experiments) s.experiments = stateAfter.experiments;
+  if (stateAfter?.memory) s.memory = stateAfter.memory;
+  if (stateAfter?.session) {
+    if ("currentFocus" in stateAfter.session) s.session.currentFocus = stateAfter.session.currentFocus;
+    if (stateAfter.session.moveHistory) s.session.moveHistory = stateAfter.session.moveHistory;
+  }
+  saveState();
+  return s;
+}
+
 export function setNarrative(markdown) {
   const s = loadState();
   s.narrative = { markdown, generatedAt: Date.now() };

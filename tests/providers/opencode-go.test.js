@@ -39,7 +39,8 @@ test("complete: wraps neutral tools in OpenAI envelope, applies min max_tokens, 
   assert.equal(capture.body.tools[0].type, "function");
   assert.equal(capture.body.tools[0].function.name, "t1");
   assert.equal(result.text, "hello");
-  assert.deepEqual(result.usage, { inputTokens: 10, outputTokens: 5 });
+  assert.equal(result.usage.inputTokens, 10);
+  assert.equal(result.usage.outputTokens, 5);
 });
 
 test("complete: parses tool_calls into {name,args}; invalid JSON becomes error entry", async () => {
@@ -95,6 +96,20 @@ test("unconfigured provider reports configured:false", () => {
   assert.equal(provider.configured, false);
   assert.equal(provider.id, "opencode-go");
   assert.equal(provider.envKey, "OPENCODE_GO_API_KEY");
+});
+
+test("complete: cached prompt tokens normalize into usage.cachedInputTokens", async () => {
+  const capture = {};
+  const provider = createOpenCodeGoProvider({
+    env: { OPENCODE_GO_API_KEY: "k" },
+    fetchImpl: fakeFetch({
+      choices: [{ message: { content: "y" } }],
+      usage: { prompt_tokens: 100, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 64 } }
+    }, capture)
+  });
+  const result = await provider.complete({ model: "m", system: "s", messages: [{ role: "user", content: "x" }], maxTokens: 50 });
+  assert.equal(result.usage.inputTokens, 100);
+  assert.equal(result.usage.cachedInputTokens, 64);
 });
 
 test("complete: structured system blocks concatenate into one system message", async () => {

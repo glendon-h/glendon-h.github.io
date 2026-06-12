@@ -45,7 +45,8 @@ test("complete: drops temperature, maps tools to input_schema, toolChoice requir
   assert.equal(captured.create.tools[0].input_schema.type, "object");
   assert.deepEqual(captured.create.tool_choice, { type: "any" });
   assert.equal(result.text, "hi there");
-  assert.deepEqual(result.usage, { inputTokens: 12, outputTokens: 4 });
+  assert.equal(result.usage.inputTokens, 12);
+  assert.equal(result.usage.outputTokens, 4);
 });
 
 test("complete: normalizes tool_use blocks and thinking blocks", async () => {
@@ -155,6 +156,21 @@ test("complete: a plain string system is still passed through unchanged", async 
   const provider = createAnthropicProvider({ env: { ANTHROPIC_API_KEY: "k" }, client });
   await provider.complete({ model: "m", system: "plain", messages: [{ role: "user", content: "x" }], maxTokens: 50 });
   assert.equal(captured.create.system, "plain");
+});
+
+test("complete: cache read/write tokens normalize into usage", async () => {
+  const { client } = makeFake({
+    message: {
+      model: "m", stop_reason: "end_turn", content: [{ type: "text", text: "ok" }],
+      usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 80, cache_creation_input_tokens: 20 }
+    }
+  });
+  const provider = createAnthropicProvider({ env: { ANTHROPIC_API_KEY: "k" }, client });
+  const result = await provider.complete({ model: "m", system: "s", messages: [{ role: "user", content: "x" }], maxTokens: 50 });
+  assert.equal(result.usage.inputTokens, 100);
+  assert.equal(result.usage.outputTokens, 10);
+  assert.equal(result.usage.cachedInputTokens, 80);
+  assert.equal(result.usage.cacheWriteTokens, 20);
 });
 
 test("complete: last tool carries cache_control so static tool schemas cache", async () => {

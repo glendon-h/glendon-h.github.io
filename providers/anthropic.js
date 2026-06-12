@@ -73,7 +73,12 @@ function createAnthropicProvider({ env = process.env, client } = {}) {
       reasoningText: reasoning,
       toolCalls,
       usage: msg.usage
-        ? { inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }
+        ? {
+            inputTokens: msg.usage.input_tokens,
+            outputTokens: msg.usage.output_tokens,
+            cachedInputTokens: msg.usage.cache_read_input_tokens || 0,
+            cacheWriteTokens: msg.usage.cache_creation_input_tokens || 0
+          }
         : null,
       model: msg.model || DEFAULT_MODEL,
       raw: msg,

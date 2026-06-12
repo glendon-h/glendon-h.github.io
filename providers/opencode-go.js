@@ -87,7 +87,11 @@ function createOpenCodeGoProvider({ env = process.env, fetchImpl = fetch } = {})
       toolCalls: parseToolCalls(rawToolCalls),
       usage: raw?.usage ? {
         inputTokens: raw.usage.prompt_tokens,
-        outputTokens: raw.usage.completion_tokens
+        outputTokens: raw.usage.completion_tokens,
+        cachedInputTokens:
+          raw.usage.prompt_tokens_details?.cached_tokens ??
+          raw.usage.prompt_cache_hit_tokens ??
+          0
       } : null,
       model: raw?.model || resolvedModel,
       raw,

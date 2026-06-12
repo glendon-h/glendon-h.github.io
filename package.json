@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test \"tests/**/*.test.js\""
+    "test": "node --test \"tests/**/*.test.js\"",
+    "synth": "node scripts/synth-session.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1"

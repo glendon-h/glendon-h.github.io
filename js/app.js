@@ -5,12 +5,13 @@ import {
   setLocalConfig, setUser, resetSession, wipeAll,
   addTranscript, recordMove, setCurrentFocus,
   upsertNode, addEdge, logHypothesis, proposeExperiment, addMemory,
+  mergeInterviewResult, mergeScribeResult,
   exportJSON, importJSON
 } from "./storage.js";
 import { TRUNKS, trunkById, branchById } from "./taxonomy.js";
 import { MOVES, moveById } from "./moves.js";
-import { buildSystemPrompt, parseOps, DEMO_SCRIPT } from "./paar.js";
-import { callClaude, detectMode, toMessages } from "./api.js";
+import { DEMO_SCRIPT } from "./paar.js";
+import { callInterview, callScribe, detectMode } from "./api.js";
 import { renderGraph, renderMiniGraph, graphSVGString } from "./graph.js";
 import {
   generateNarrative, renderExperimentsList, renderHypothesisList,
@@ -25,6 +26,7 @@ let selectedNodeId = null;
 let currentView = "welcome";
 let streamDraft = "";
 let reasoningDraft = "";
+let scribeChain = Promise.resolve(); // serializes /engine/scribe calls across turns
 
 // ── Boot ───────────────────────────────────────────
 if (document.readyState === "loading") {
@@ -240,29 +242,30 @@ function ensureSessionStarted() {
 
 async function handleUserTurn(text) {
   sending = true;
+  // Snapshot the pre-turn state for the live path BEFORE we optimistically
+  // append the user message. The server appends the user message
+  // authoritatively, so the state we send must not already contain it — else
+  // the merged transcript and turnCount would double.
+  const preTurnState = JSON.parse(JSON.stringify(getState()));
   addTranscript({ role: "user", content: text });
   renderTranscript();
   refreshSidePanel();
   showTyping(true);
 
   try {
-    let reply, ops;
     if (demoMode || window.__paarMode !== "local") {
       demoMode = true;
-      ({ reply, ops } = await demoTurn());
+      const { reply, ops } = await demoTurn();
+      applyOps(ops || []);
+      paarSays(reply, ops || []);
+      renderTranscript();
+      refreshSidePanel();
     } else {
-      ({ reply, ops } = await liveTurn());
+      await liveTurn(text, preTurnState);
     }
-    applyOps(ops || []);
-    paarSays(reply, ops || []);
-    renderTranscript();
-    refreshSidePanel();
   } catch (err) {
     console.error(err);
-    paarSays(
-      modelErrorMessage(err),
-      []
-    );
+    paarSays(modelErrorMessage(err), []);
     renderTranscript();
   } finally {
     showTyping(false);
@@ -270,25 +273,44 @@ async function handleUserTurn(text) {
   }
 }
 
-async function liveTurn() {
-  const state = getState();
-  const system = buildSystemPrompt({ user: state.user, state });
-  const messages = toMessages(state.transcript);
+async function liveTurn(userText, stateToSend) {
   resetStreamDraft();
   els.chatStatus.textContent = "Thinking…";
-  const { text } = await callClaude({
-    model: state.local?.model,
-    system,
-    messages,
-    maxTokens: 1200,
-    temperature: 0.55,
+
+  // Phase 1: interviewer (hot path) — render the reply the moment it returns.
+  // We pass the PRE-turn state plus the user message; the server appends the
+  // user message + paar reply and returns the authoritative interviewer slices.
+  const result = await callInterview({
+    model: stateToSend.local?.model,
+    message: userText,
+    state: stateToSend,
     onDelta: appendStreamDelta,
     onReasoning: appendReasoningDelta
   });
   els.chatStatus.textContent = "";
-  const { spoken, ops } = parseOps(text);
-  captureReasoningTrace({ visibleText: spoken, rawText: text, opsCount: ops.length });
-  return { reply: spoken, ops, raw: text };
+  mergeInterviewResult(result.stateAfter);
+  captureReasoningTrace({ visibleText: result.text, rawText: result.text, opsCount: 0 });
+  renderTranscript();
+  refreshSidePanel();
+
+  // Phase 2: scribe (background) — serialized so a later turn's scribe never
+  // races ahead of an earlier one and forks the graph.
+  const exchange = { user: userText, paar: result.text };
+  const stateForScribe = getState();
+  scribeChain = scribeChain.then(async () => {
+    try {
+      const scribe = await callScribe({ model: stateForScribe.local?.model, exchange, state: stateForScribe });
+      mergeScribeResult(scribe.stateAfter);
+      refreshSidePanel();
+      if (scribe.sessionComplete) onSessionComplete();
+    } catch (err) {
+      console.warn("Scribe phase failed (graph not updated this turn):", err);
+    }
+  });
+}
+
+function onSessionComplete() {
+  if (els.chatStatus) els.chatStatus.textContent = "Session wrapped — artifacts ready.";
 }
 
 async function demoTurn() {

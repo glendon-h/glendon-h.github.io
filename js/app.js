@@ -327,11 +327,7 @@ async function demoTurn() {
 }
 
 function paarSays(text, ops) {
-  // Store the raw (with ops block) only if ops non-empty, for faithful API replay.
-  const raw = ops && ops.length
-    ? `${text}\n\n\`\`\`json-ops\n${JSON.stringify(ops, null, 2)}\n\`\`\``
-    : text;
-  addTranscript({ role: "paar", content: text, raw });
+  addTranscript({ role: "paar", content: text });
 }
 
 function showTyping(on) {
@@ -409,8 +405,7 @@ function updateReasoningTrace(text) {
 }
 
 function visibleDraft(text) {
-  const fenceStart = text.indexOf("```json-ops");
-  return (fenceStart >= 0 ? text.slice(0, fenceStart) : text).trim();
+  return (text || "").trim();
 }
 
 function renderTranscript() {

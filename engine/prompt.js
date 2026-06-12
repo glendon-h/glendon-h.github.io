@@ -57,8 +57,4 @@ function buildSystemBlocks(opts) {
   ];
 }
 
-function buildSystemPrompt(opts) {
-  return `${buildStaticPrefix()}\n\n${buildDynamicTail(opts)}`;
-}
-
-module.exports = { buildSystemPrompt, buildStaticPrefix, buildDynamicTail, buildSystemBlocks };
+module.exports = { buildStaticPrefix, buildDynamicTail, buildSystemBlocks };

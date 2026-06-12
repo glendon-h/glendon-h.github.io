@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { buildSystemPrompt, buildStaticPrefix, buildDynamicTail, buildSystemBlocks } = require("../../engine/prompt");
+const { buildStaticPrefix, buildDynamicTail, buildSystemBlocks } = require("../../engine/prompt");
 
 test("buildStaticPrefix is constant regardless of state (cacheable)", () => {
   const a = buildStaticPrefix();
@@ -41,10 +41,4 @@ test("buildSystemBlocks returns a cacheable prefix block plus a dynamic tail blo
   assert.equal(blocks[0].text, buildStaticPrefix());
   assert.equal(blocks[1].cache, undefined);
   assert.match(blocks[1].text, /Current user turn count: 3\./);
-});
-
-test("buildSystemPrompt still returns the full concatenated prompt", () => {
-  const full = buildSystemPrompt({ user: {}, state: { session: { turnCount: 2 } } });
-  assert.match(full, /# You are Paar/);
-  assert.match(full, /Current user turn count: 2\./);
 });

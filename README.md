@@ -5,10 +5,8 @@ skills, knowledge, work styles, interests, and contexts where they thrive.
 
 The app is local-server first:
 
-- Local mode: run the included Node server and keep provider keys out of browser storage.
-  The live browser runs on the server engine (the `interview` and `scribe` endpoints);
-  with no server detected, Paar runs a scripted client-side demo.
-- Demo mode: if no local server is detected, Paar uses the scripted demo.
+- Local mode: run the included Node server; the browser runs on the server engine (the `interview` and `scribe` endpoints) and provider keys stay out of browser storage.
+- Demo mode: if no local server is detected, Paar runs a scripted client-side demo.
 
 ## Project layout
 
@@ -67,7 +65,7 @@ Model selection, most specific wins:
 Then open `http://localhost:3000`.
 
 For engine development, open `http://localhost:3000/workbench.html`. The
-workbench calls the Paar Engine directly and shows the prompt request, parsed
+workbench calls the Paar Engine directly and shows the prompt request, Scribe
 operations, applied state, reasoning text, raw provider response, and run
 history.
 

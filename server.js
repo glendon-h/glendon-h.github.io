@@ -16,7 +16,6 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const STREAM_REASONING = process.env.PAAR_STREAM_REASONING === "1";
 const LOG_REASONING = process.env.PAAR_LOG_REASONING === "1" || STREAM_REASONING;
 const TRACE_DIR = path.join(ROOT, ".paar-traces");
-const SCRIBE_ENABLED = process.env.PAAR_SCRIBE_ENABLED === "1";
 const TRACE_PERSIST = process.env.PAAR_TRACE === "1";
 
 const MIME = {

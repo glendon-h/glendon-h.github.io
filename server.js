@@ -57,6 +57,10 @@ const server = http.createServer(async (req, res) => {
       return handleEngineTurn(req, res);
     }
 
+    if (req.method === "POST" && url.pathname === "/engine/interview") {
+      return handleInterview(req, res);
+    }
+
     if (req.method === "GET" && url.pathname === "/engine/runs") {
       return json(res, 200, { runs: await listRuns() });
     }
@@ -302,6 +306,75 @@ async function handleEngineTurn(req, res) {
       status: Number(err.status || 502)
     }, { persist });
     return json(res, Number(err.status || 502), run);
+  }
+}
+
+async function handleInterview(req, res) {
+  let body;
+  try { body = JSON.parse(await readBody(req)); }
+  catch (err) { return json(res, 400, { error: err.message || "Invalid JSON body" }); }
+
+  const provider = resolveProvider();
+  const persist = TRACE_PERSIST || body.debug === true;
+  const stateBefore = normalizeState(body.state || {});
+  const message = String(body.message || "").trim();
+  if (message) {
+    stateBefore.transcript.push({ role: "user", content: message, ts: Date.now() });
+    stateBefore.session.turnCount += 1;
+  }
+
+  const role = "interviewer";
+  const model = resolveModel({ role, requestedModel: body.model || stateBefore.local?.model, provider });
+  const request = {
+    model,
+    system: buildSystemBlocks({ user: stateBefore.user, state: stateBefore }),
+    messages: toMessages(stateBefore.transcript),
+    maxTokens: Number(body.maxTokens || body.max_tokens || 1800),
+    temperature: body.temperature === undefined ? 0.55 : Number(body.temperature),
+    role
+  };
+
+  if (!provider.configured) {
+    startSSE(res);
+    writeSSE(res, "error", { message: `${provider.envKey} not set`, provider: provider.id });
+    return res.end();
+  }
+
+  startSSE(res);
+  let fullText = "";
+  const finish = async (text) => {
+    const stateAfter = JSON.parse(JSON.stringify(stateBefore));
+    stateAfter.transcript.push({ role: "paar", content: text, raw: text, ts: Date.now() });
+    if (persist) {
+      await writeRun({
+        provider: provider.id, model, mode: "interview",
+        request: redactEngineRequest(request),
+        stateBefore, stateAfter, text
+      }, { persist }).catch(() => {});
+    }
+    writeSSE(res, "done", {
+      text,
+      provider: provider.id,
+      model,
+      stateAfter: { transcript: stateAfter.transcript, session: { turnCount: stateAfter.session.turnCount } }
+    });
+    res.end();
+  };
+
+  try {
+    if (provider.supportsStreaming) {
+      return provider.stream(request, {
+        onDelta(t) { fullText += t; writeSSE(res, "delta", { text: t }); },
+        onReasoning(t) { if (STREAM_REASONING) writeSSE(res, "reasoning", { text: t }); },
+        onDone({ text }) { finish(text || fullText); },
+        onError({ message }) { writeSSE(res, "error", { message, provider: provider.id }); res.end(); }
+      });
+    }
+    const result = await provider.complete(request);
+    return finish(result.text);
+  } catch (err) {
+    writeSSE(res, "error", { message: err.message || "Interviewer request failed", provider: provider.id });
+    res.end();
   }
 }
 

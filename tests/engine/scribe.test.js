@@ -155,6 +155,18 @@ test("note_turn with only move yields a single move op", () => {
   assert.equal(ops[0].id, "comparison");
 });
 
+test("note_turn with only focus yields a single focus op", () => {
+  const ops = toolCallsToOps([{
+    name: "note_turn",
+    args: { focus: { trunk: "skills", branch: "skills.analysis", node_id: "n2" } }
+  }]);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, "focus");
+  assert.equal(ops[0].nodeId, "n2");
+  assert.equal(ops[0].trunk, "skills");
+  assert.equal(ops[0].branch, "skills.analysis");
+});
+
 test("runScribe surfaces sessionComplete from note_turn", async () => {
   const fakeProvider = async () => ({
     toolCalls: [{ name: "note_turn", args: { session_complete: true } }],

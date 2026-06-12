@@ -33,14 +33,22 @@ function createAnthropicProvider({ env = process.env, client } = {}) {
         .filter(m => m.role === "user" || m.role === "assistant")
         .map(m => ({ role: m.role, content: String(m.content ?? "") }))
     };
-    if (request.system) params.system = request.system;
+    if (Array.isArray(request.system)) {
+      params.system = request.system.map(b =>
+        b.cache
+          ? { type: "text", text: b.text, cache_control: { type: "ephemeral" } }
+          : { type: "text", text: b.text }
+      );
+    } else if (request.system) {
+      params.system = request.system;
+    }
     // Sampling params are intentionally never sent: removed on Opus 4.7+.
     if (request.tools?.length) {
-      params.tools = request.tools.map(t => ({
-        name: t.name,
-        description: t.description,
-        input_schema: t.parameters
-      }));
+      params.tools = request.tools.map((t, i) => {
+        const tool = { name: t.name, description: t.description, input_schema: t.parameters };
+        if (i === request.tools.length - 1) tool.cache_control = { type: "ephemeral" };
+        return tool;
+      });
       if (request.toolChoice === "required") params.tool_choice = { type: "any" };
     }
     return params;

@@ -125,3 +125,53 @@ test("unconfigured without key", () => {
   const provider = createAnthropicProvider({ env: {} });
   assert.equal(provider.configured, false);
 });
+
+test("complete: structured system blocks map to cache_control markers", async () => {
+  const { client, captured } = makeFake({
+    message: {
+      model: "claude-opus-4-8",
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: "ok" }],
+      usage: { input_tokens: 5, output_tokens: 2 }
+    }
+  });
+  const provider = createAnthropicProvider({ env: { ANTHROPIC_API_KEY: "k" }, client });
+  await provider.complete({
+    model: "claude-opus-4-8",
+    system: [{ text: "STATIC", cache: true }, { text: "DYNAMIC" }],
+    messages: [{ role: "user", content: "hi" }],
+    maxTokens: 100
+  });
+  assert.deepEqual(captured.create.system, [
+    { type: "text", text: "STATIC", cache_control: { type: "ephemeral" } },
+    { type: "text", text: "DYNAMIC" }
+  ]);
+});
+
+test("complete: a plain string system is still passed through unchanged", async () => {
+  const { client, captured } = makeFake({
+    message: { model: "m", stop_reason: "end_turn", content: [{ type: "text", text: "ok" }], usage: { input_tokens: 1, output_tokens: 1 } }
+  });
+  const provider = createAnthropicProvider({ env: { ANTHROPIC_API_KEY: "k" }, client });
+  await provider.complete({ model: "m", system: "plain", messages: [{ role: "user", content: "x" }], maxTokens: 50 });
+  assert.equal(captured.create.system, "plain");
+});
+
+test("complete: last tool carries cache_control so static tool schemas cache", async () => {
+  const { client, captured } = makeFake({
+    message: { model: "m", stop_reason: "end_turn", content: [{ type: "text", text: "ok" }], usage: { input_tokens: 1, output_tokens: 1 } }
+  });
+  const provider = createAnthropicProvider({ env: { ANTHROPIC_API_KEY: "k" }, client });
+  await provider.complete({
+    model: "m",
+    system: "s",
+    messages: [{ role: "user", content: "x" }],
+    maxTokens: 50,
+    tools: [
+      { name: "a", description: "da", parameters: { type: "object", properties: {} } },
+      { name: "b", description: "db", parameters: { type: "object", properties: {} } }
+    ]
+  });
+  assert.equal(captured.create.tools[0].cache_control, undefined);
+  assert.deepEqual(captured.create.tools[1].cache_control, { type: "ephemeral" });
+});

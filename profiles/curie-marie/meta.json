@@ -1,0 +1,173 @@
+{
+  "package_id": "pkg_curie_20260514_001",
+  "generated_on": "2026-05-14",
+  "generated_by": "claude-opus-4-7 (initial draft from biographical training corpus; selectively verified against web sources in a second pass — see pilot_notes)",
+  "person": {
+    "name": "Marie Skłodowska Curie",
+    "birth_year": 1867,
+    "death_year": 1934,
+    "primary_domains": ["physics", "chemistry", "radioactivity"],
+    "cultural_context": "Polish-born under Russian partition; emigrated to Paris 1891; naturalized French; operated across Polish, Russian, German, and French scientific cultures",
+    "one_line_historical_position": "Co-founder of the field of radioactivity, discoverer of polonium and radium, first person to win Nobel Prizes in two scientific fields, first woman to hold a professorship at the Sorbonne."
+  },
+  "source_quality_by_stage": {
+    "age_20": "medium",
+    "age_30": "high",
+    "age_40": "high"
+  },
+  "best_sources": [
+    {
+      "title": "Madame Curie: A Biography",
+      "author_or_publisher": "Eve Curie (1937)",
+      "type": "biography",
+      "covers_stages": [20, 30, 40],
+      "notes": "Written by her younger daughter using family papers and direct testimony. Affectionate and in places hagiographic; treat dramatic scenes as filtered through family memory."
+    },
+    {
+      "title": "Marie Curie: A Life",
+      "author_or_publisher": "Susan Quinn (1995)",
+      "type": "biography",
+      "covers_stages": [20, 30, 40],
+      "notes": "Modern scholarly biography drawing on unredacted family correspondence and Polish-language sources. Standard reference for the Szczuki governess years and for the Langevin period."
+    },
+    {
+      "title": "Obsessive Genius: The Inner World of Marie Curie",
+      "author_or_publisher": "Barbara Goldsmith (2005)",
+      "type": "biography",
+      "covers_stages": [20, 30, 40],
+      "notes": "Focuses on her psychological interior and physical decline; useful corrective to the saintly framing."
+    },
+    {
+      "title": "Pierre Curie, with Autobiographical Notes by Marie Curie",
+      "author_or_publisher": "Marie Curie (1923)",
+      "type": "autobiography",
+      "covers_stages": [30, 40],
+      "notes": "Curie's own account. Reticent, selective, but closest we have to her own self-description."
+    },
+    {
+      "title": "Recherches sur les substances radioactives",
+      "author_or_publisher": "Marie Curie, doctoral thesis (1903)",
+      "type": "archive",
+      "covers_stages": [30, 40],
+      "notes": "Primary scientific document covering the work begun in 1897-1898."
+    },
+    {
+      "title": "Letters of Maria Skłodowska to her family and to Henryka Michałowska",
+      "author_or_publisher": "various Polish-language editions",
+      "type": "archive",
+      "covers_stages": [20, 30],
+      "notes": "Primary source for the age-20 emotional state and the governess years."
+    },
+    {
+      "title": "Curie-Rutherford correspondence",
+      "author_or_publisher": "Cambridge University archives",
+      "type": "archive",
+      "covers_stages": [40],
+      "notes": "Working scientific correspondence covering the post-1906 period."
+    }
+  ],
+  "cross_stage_synthesis": {
+    "stable_traits": [
+      "ascetic working habits and indifference to physical comfort",
+      "deep loyalty to a small circle (siblings, Pierre, daughters, a few collaborators)",
+      "preference for laboratory over public life",
+      "stubborn refusal to accept the social ceiling on women in science",
+      "Polish national consciousness, persistent through life in France"
+    ],
+    "major_pivots": [
+      "1891: emigration from Russian-partitioned Poland to Paris",
+      "1894-1895: meeting and marrying Pierre Curie, shift from solo aspirant to scientific partner",
+      "1898: discovery of polonium and radium; transition from doctoral candidate to field-founder",
+      "1906: death of Pierre, forced shift from partner to lone principal investigator and sole parent"
+    ],
+    "recurring_constraints": [
+      "poverty and material scarcity, from the governess years through the early Paris years",
+      "structural exclusion of women from scientific institutions",
+      "Polish identity as marker of foreignness in French academic life",
+      "chronic ill-health, increasingly compounded by radiation exposure"
+    ],
+    "capability_inflection_points": [
+      "1883: gymnasium gold medal, signaling top-tier formal academic capacity",
+      "1893-1894: Sorbonne licences in physics then mathematics",
+      "1898: discovery of polonium and radium establishes her as a principal investigator",
+      "1903 and 1911: Nobel Prizes anchor international standing"
+    ],
+    "identity_inflection_points": [
+      "deaths of mother (1878) and elder sister Zofia (1876) — early formation of austerity and duty",
+      "broken engagement with Kazimierz Żorawski (~1887-1889) — rejection on grounds of class",
+      "marriage to Pierre (1895) — transition to settled partnership",
+      "widowhood (1906) — public identity hardens into 'Madame Curie' as institution"
+    ],
+    "context_changes_that_mattered": [
+      "Russian repression of Polish education shaped her clandestine self-teaching",
+      "fin-de-siècle Paris physics community provided the institutional opening she could not get at home",
+      "rapid maturation of European physics in her thirties (electron 1897, quantum 1900, relativity 1905) reshaped the field around her"
+    ]
+  },
+  "global_guardrails": {
+    "forbidden_future_knowledge_by_stage": {
+      "age_20": [
+        "the word 'radioactivity' (coined by her in 1898) and all derivatives",
+        "Becquerel's 1896 discovery of uranium rays",
+        "the existence of polonium and radium",
+        "Pierre Curie (whom she meets in 1894)",
+        "any future Nobel Prize or French scientific honor",
+        "her future career in Paris (not yet begun)",
+        "the persona 'Madame Curie' (she is still Maria Skłodowska)",
+        "the concept of an atom with internal structure (Thomson's electron 1897; Rutherford's nucleus 1911)",
+        "her future children Irène and Ève"
+      ],
+      "age_30": [
+        "any Nobel Prize (first awarded to her in 1903)",
+        "Pierre's death (1906) and her widowhood",
+        "her Sorbonne professorship (1906)",
+        "isolation of pure radium metal (1910)",
+        "WWI and her mobile X-ray units (1914-1918)",
+        "the Langevin affair (1910-1911)",
+        "her daughters' future achievements",
+        "the term 'radioactivity' is only just being coined by her — in late 1897 she has not yet used it publicly",
+        "the electron — J. J. Thomson's identification is in the same year and she has not yet absorbed it"
+      ],
+      "age_40": [
+        "the 1911 Nobel Prize in Chemistry",
+        "the 1911 Langevin affair and its press campaign",
+        "the 1911 Académie des sciences rejection",
+        "WWI, the petites Curies, and her daughters' wartime work",
+        "the Radium Institute in Paris (founded 1914)",
+        "her daughter Irène's 1935 Nobel Prize",
+        "her own death from aplastic anemia in 1934",
+        "Rutherford's nuclear atom (1911) — not yet proposed",
+        "Soddy's concept of isotopes (1913)",
+        "the industrial radium workers ('radium girls') and their illnesses"
+      ]
+    },
+    "voice_and_register_cautions": [
+      "She wrote and read in Polish, Russian, French, German, and English; her personal letters are predominantly in Polish; her scientific writing is in French; her English remained effortful through this period.",
+      "Her diction is reserved, precise, and reticent about feeling, especially after Pierre's death; do not write her as effusive, sentimental, or self-promotional.",
+      "She did not use the casual psychological vocabulary of the late 20th century; do not have her speak about 'self-care,' 'imposter syndrome,' 'work-life balance,' or 'mental health.'",
+      "She thought of herself as Polish first and a scientist second; her national identity was central, not decorative.",
+      "She referred to her husband as Pierre, not by surname, and signed her own work 'Mme P. Curie' or 'Marie Curie,' not 'Marie Skłodowska Curie' until later in life."
+    ],
+    "cultural_anachronisms_to_avoid": [
+      "Treating her as a feminist icon by mid-20th-century or contemporary standards; her own framing was duty and competence, not movement.",
+      "Projecting current biosafety awareness onto her radiation practice; she handled radium without significant shielding throughout her life.",
+      "Modern academic vocabulary (PI, postdoc, grant cycle, lab group) that postdates her institutional context.",
+      "Treating Paris-Warsaw travel as routine; it was a multi-day train journey and a meaningful event.",
+      "Assuming telephone, fast travel, and electronic communication were central to her work; her working life was structured around letters and rail."
+    ]
+  },
+  "pilot_notes": {
+    "purpose": "First pilot run of the synthetic_profile_research_template.md, executed without web access; used to test whether the template structure produces a coherent, isolatable, downstream-usable package.",
+    "known_limits_of_this_run": [
+      "Initial draft was written without web access; selected facts were verified in a second pass (Sceaux address, Kazimierz Żorawski's birth date, Szczuki location, Sorbonne first lecture date, household composition at Sceaux in 1907).",
+      "Quotes are still reconstructed from the major biographies rather than checked against primary archives; where the exact wording is uncertain it has been described as paraphrase.",
+      "Source_quality_by_stage reflects the strength of the underlying historical record, not the strength of this specific generation; this run is medium-to-high quality across stages 30 and 40, medium for stage 20.",
+      "Some details about the Żorawski family's exact economic position are softened from the initial draft; the original mention of them as outright owners of a sugar refinery is reduced to a more cautious 'estate bound up with a local sugar-beet operation' pending confirmation from the Polish-language sources."
+    ],
+    "what_a_real_run_should_add": [
+      "Inline page citations to the named biographies.",
+      "Direct quotation from the published letters, verified against the Polish-language editions.",
+      "Verification of the Sorbonne first-lecture date and contents from the November 1906 Parisian press."
+    ]
+  }
+}

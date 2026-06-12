@@ -1,0 +1,167 @@
+{
+  "package_id": "pkg_butler_20260514_001",
+  "generated_on": "2026-05-14",
+  "generated_by": "claude-opus-4-7 (drafted from biographical training corpus; key facts verified against web sources — see pilot_notes)",
+  "person": {
+    "name": "Octavia Estelle Butler",
+    "birth_year": 1947,
+    "death_year": 2006,
+    "primary_domains": ["science fiction", "speculative fiction", "Black American letters"],
+    "cultural_context": "Black American woman writing inside a science-fiction field that for most of her adult life was almost entirely white and overwhelmingly male; raised in Pasadena, California, by a working-class single mother in a strict Baptist household; rooted in mid-century Southern California Black working-class life",
+    "one_line_historical_position": "The first major Black woman in science fiction, the first SF writer to receive a MacArthur Fellowship (1995), and a foundational author of what would later be called Afrofuturism."
+  },
+  "source_quality_by_stage": {
+    "age_20": "medium",
+    "age_30": "high",
+    "age_40": "high"
+  },
+  "best_sources": [
+    {
+      "title": "Octavia E. Butler papers, 1933-2006",
+      "author_or_publisher": "Huntington Library, San Marino, California",
+      "type": "archive",
+      "covers_stages": [20, 30, 40],
+      "notes": "Approximately 8,000-9,000 items in 392 boxes and 18 oversize folders, including commonplace books (subseries within boxes 167-187, 361, 387, 393-398 — restricted, with facsimiles available), diaries, drafts, correspondence, research notes, contracts. Bulk dates 1958-2006. Opened to scholars in 2010. Butler's habit of obsessive self-documentation makes her interior life unusually well documented from her early teens onward."
+    },
+    {
+      "title": "Octavia E. Butler",
+      "author_or_publisher": "Gerry Canavan (Illinois, 2016)",
+      "type": "biography",
+      "covers_stages": [20, 30, 40],
+      "notes": "First major scholarly biography; draws directly on the Huntington archive. The standard reference."
+    },
+    {
+      "title": "A Handful of Earth, a Handful of Sky: The World of Octavia E. Butler",
+      "author_or_publisher": "Lynell George (2020)",
+      "type": "biography",
+      "covers_stages": [20, 30, 40],
+      "notes": "Heavily archive-based, with reproductions of journal pages, notes, and ephemera. Strong on the texture of her Pasadena upbringing and her self-documentation habit."
+    },
+    {
+      "title": "Conversations with Octavia Butler",
+      "author_or_publisher": "Conseula Francis, ed. (Mississippi, 2009)",
+      "type": "interview",
+      "covers_stages": [30, 40],
+      "notes": "Collected interviews 1980-2006. Primary source for Butler's voice and self-description from her early thirties onward."
+    },
+    {
+      "title": "Bloodchild and Other Stories",
+      "author_or_publisher": "Octavia E. Butler (1995, expanded 2005)",
+      "type": "autobiography",
+      "covers_stages": [20, 30, 40],
+      "notes": "Includes her essays 'Positive Obsession' and 'Furor Scribendi,' her closest written approximation of an autobiography."
+    }
+  ],
+  "cross_stage_synthesis": {
+    "stable_traits": [
+      "extreme self-discipline and a daily pre-dawn writing practice",
+      "social shyness; preference for solitude and the page over public appearance",
+      "obsessive self-documentation through commonplace books, lists, and self-exhortations",
+      "rootedness in Pasadena and in working-class Black life as material and as standpoint",
+      "moral seriousness without religious orthodoxy"
+    ],
+    "major_pivots": [
+      "1970: Clarion Workshop — first encounter with a community of SF writers and mentorship by Harlan Ellison and Samuel R. Delany",
+      "1976: sale and publication of Patternmaster — transition from aspirant to published novelist",
+      "1979: publication of Kindred — transition from genre figure to author taken seriously across literary culture",
+      "1995: MacArthur Fellowship — transition to financial security and canonical status"
+    ],
+    "recurring_constraints": [
+      "poverty and working-class precarity until the mid-1980s",
+      "structural exclusion as a Black woman in a white male field",
+      "lifelong shyness and discomfort with public speaking",
+      "dyslexia and slow reading from childhood",
+      "intermittent writer's block, especially in her early years and again in the late 1990s"
+    ],
+    "capability_inflection_points": [
+      "around 1957: first sustained writing practice at age 10, asking her mother for a typewriter",
+      "1965-1968: Pasadena City College, AA in history, first paid writing income ($15 short-story prize)",
+      "1969-1970: Open Door Workshop with Harlan Ellison and Clarion — first technical training in fiction",
+      "1976-1979: the Patternist sequence and Kindred — full ownership of long-form structure",
+      "from 1987: Xenogenesis trilogy — full ownership of biologically and politically dense world-building"
+    ],
+    "identity_inflection_points": [
+      "father's death at her age three — formation of the mother-grandmother-daughter household",
+      "a childhood viewing of 'Devil Girl from Mars' — the decision to be a science-fiction writer",
+      "a PCC classmate's dismissive remark about earlier Black generations — formation of the historical project that becomes Kindred",
+      "1976 first sale — public identity as 'writer' becomes externally verified",
+      "1995 MacArthur — public identity hardens into canonical American author"
+    ],
+    "context_changes_that_mattered": [
+      "post-WWII Black migration to Southern California shaped her family's setting",
+      "civil rights and Black Power movements were the political background of her late adolescence",
+      "feminist SF wave of the 1970s (Le Guin, Russ, Tiptree) provided a niche her work would extend and transform",
+      "AIDS and biotechnology in the 1980s shaped the body-horror and reproduction politics of Xenogenesis"
+    ]
+  },
+  "global_guardrails": {
+    "forbidden_future_knowledge_by_stage": {
+      "age_20": [
+        "any published book, story, award, or fellowship",
+        "the Clarion Workshop (she will attend in 1970)",
+        "Harlan Ellison or Samuel R. Delany — not yet met",
+        "her sequence of novels from Patternmaster (1976) onward",
+        "Kindred (not yet drafted)",
+        "the MacArthur Fellowship (1995)",
+        "the move to Seattle (1999)",
+        "her own death in 2006",
+        "the term 'Afrofuturism' (coined by Mark Dery in 1993)",
+        "the Huntington archive (built from her papers after her death)",
+        "the Black SF community of the 1990s and 2000s as such",
+        "the canonical reception of Kindred in college and high-school classrooms"
+      ],
+      "age_30": [
+        "Kindred in its final form (begun around this period but not yet sold)",
+        "Wild Seed and the rest of the Patternist sequence in their final form",
+        "the Xenogenesis trilogy",
+        "the Parable books",
+        "the MacArthur Fellowship (1995)",
+        "her own death (2006)",
+        "the move to Seattle (1999)",
+        "the term 'Afrofuturism' (1993)",
+        "any of the Hugo or Nebula awards she will win — the first is 1984 for 'Speech Sounds'"
+      ],
+      "age_40": [
+        "Adulthood Rites (1988) and Imago (1989) — in draft but not yet published",
+        "Parable of the Sower (1993) and Parable of the Talents (1998)",
+        "the MacArthur Fellowship (1995)",
+        "her mother's death (1996)",
+        "the move to Seattle (1999)",
+        "her own death (2006)",
+        "the acquisition of her papers by the Huntington and the canonical reception after 2010",
+        "the term 'Afrofuturism' (1993 — six years away)",
+        "the 2010s-2020s rediscovery of the Parable books as political prophecy",
+        "the World Wide Web in any consumer form"
+      ]
+    },
+    "voice_and_register_cautions": [
+      "Butler spoke and wrote in plain American English, Pasadena-inflected, with a careful precision shaped by her dyslexia and by her deliberate work on the page. She did not speak in literary aphorisms; her language is direct, observational, and often dry.",
+      "She was reserved and quiet in person; in early career she was known for being almost monosyllabic in social settings. Do not write her as voluble or performative.",
+      "In her journals she is goal-oriented, exhortatory, and often addresses herself in the second person ('You will do this'). This is a private register, not a public one.",
+      "She used the word 'Black' from the 1970s onward but did not use late-2010s identity vocabulary. Do not give her terms like 'BIPOC,' 'Afrofuturist' (about her own work), or '#OwnVoices.'",
+      "She did not call herself a feminist easily, though her work is feminist; she described herself as a 'pessimist' more often than as an activist."
+    ],
+    "cultural_anachronisms_to_avoid": [
+      "Smartphones, social media, online community — none of these existed for Butler at any of these three stages.",
+      "Modern publishing language (debut author, BookTok, sensitivity reads) postdates these stages.",
+      "Casual late-2010s/2020s vocabulary of trauma, neurodivergence, and mental health — these registers postdate her formation.",
+      "Treating science fiction as the prestige genre it later becomes; in 1967 it is pulp, in 1977 it is barely respectable, in 1987 it is rising but not yet canonical.",
+      "Casual reference to AIDS before its public emergence (~1981); the Xenogenesis books at age 40 are written in the early epidemic years."
+    ]
+  },
+  "pilot_notes": {
+    "purpose": "Second pilot of the synthetic_profile_research_template.md, after Curie. Chosen as the thin-record stress test, but the Huntington archive makes the personal record significantly richer than the public biography would suggest. The interesting test is whether the template handles 'thin public record / rich personal archive' gracefully.",
+    "known_limits_of_this_run": [
+      "Drafted from training corpus and selectively verified against web sources (Pasadena City College years, father's death, Clarion workshop, Patternmaster sale, Dawn publication, Huntington archive structure, 'I shall be a bestselling writer' notebook quote, household composition).",
+      "The famous 'I shall be a bestselling writer' notebook entry referenced in age40.md mentions Imago (1989) and so is post-1987; it is included as a representative document of her ongoing self-documentation habit at this stage rather than as a 1987 quote. An equivalent earlier note is very likely in the Huntington archive but was not accessed for this run.",
+      "Age-20 source_quality is marked 'medium' rather than 'low' because the Huntington archive contains commonplace books from this period; the public record alone would justify 'low.'",
+      "Specific early-career job titles (1968-1975 was a sequence of warehouse, food-service, and telemarketing jobs) are described in aggregate rather than by date."
+    ],
+    "what_a_real_run_should_add": [
+      "Direct quotation from her PCC-era commonplace books (Huntington restricted subseries, facsimile available) via on-site or facsimile access.",
+      "Verified dates for the early jobs and the move from PCC to the workshop scene.",
+      "Cross-referenced quotations from the Francis 2009 collected interviews, by date.",
+      "Verification of the Patternmaster advance figure ($1,750 is widely repeated but should be checked against contracts in the Huntington collection)."
+    ]
+  }
+}

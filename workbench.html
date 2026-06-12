@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paar Engine Workbench</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #181c24;
+      --panel-2: #202632;
+      --line: #343c4c;
+      --text: #eef2f7;
+      --muted: #a8b0be;
+      --accent: #7dd3fc;
+      --danger: #fca5a5;
+      --ok: #86efac;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      background: #151922;
+    }
+    h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: 0; }
+    h1 { font-size: 18px; }
+    h2 { font-size: 15px; }
+    h3 { font-size: 13px; color: var(--muted); text-transform: uppercase; }
+    a { color: var(--accent); text-decoration: none; }
+    button, input, textarea, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+      padding: 8px 12px;
+      background: #263244;
+    }
+    button.primary {
+      background: #0f5f83;
+      border-color: #1987b8;
+    }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    input, textarea, select {
+      width: 100%;
+      padding: 8px 10px;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 110px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+    }
+    label { display: grid; gap: 6px; color: var(--muted); }
+    main {
+      display: grid;
+      grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+      min-height: calc(100vh - 61px);
+    }
+    aside, section { padding: 18px; }
+    aside {
+      border-right: 1px solid var(--line);
+      background: #131720;
+      overflow: auto;
+      max-height: calc(100vh - 61px);
+    }
+    section {
+      overflow: auto;
+      max-height: calc(100vh - 61px);
+    }
+    .stack { display: grid; gap: 14px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .muted { color: var(--muted); }
+    .status { color: var(--muted); min-height: 20px; }
+    .status.error { color: var(--danger); }
+    .status.ok { color: var(--ok); }
+    pre {
+      margin: 10px 0 0;
+      padding: 12px;
+      max-height: 420px;
+      overflow: auto;
+      background: #0c0f14;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    details {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    summary { cursor: pointer; color: var(--text); font-weight: 600; }
+    .run-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .run-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      text-align: left;
+    }
+    .run-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 2px 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: none; }
+      section { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Paar Engine Workbench</h1>
+      <div class="muted">Prompt, parse, state, reasoning, and run traces.</div>
+    </div>
+    <nav class="toolbar">
+      <a href="/">Product UI</a>
+      <button id="refresh-runs" type="button">Refresh Runs</button>
+    </nav>
+  </header>
+
+  <main>
+    <aside class="stack">
+      <div class="panel stack">
+        <h2>Run Turn</h2>
+        <div class="row">
+          <label>Model
+            <input id="model" value="glm-5.1" autocomplete="off">
+          </label>
+          <label>Max tokens
+            <input id="max-tokens" type="number" min="1" step="100" value="3000">
+          </label>
+        </div>
+        <label>Temperature
+          <input id="temperature" type="number" min="0" max="2" step="0.05" value="0.55">
+        </label>
+        <label>User message
+          <textarea id="message" rows="6" placeholder="Paste or type a test answer..."></textarea>
+        </label>
+        <div class="toolbar">
+          <button id="run" class="primary" type="button">Run Engine Turn</button>
+          <button id="reset-state" type="button">Reset State</button>
+        </div>
+        <div id="status" class="status"></div>
+      </div>
+
+      <div class="panel stack">
+        <h2>State JSON</h2>
+        <textarea id="state" rows="18" spellcheck="false"></textarea>
+      </div>
+
+      <div class="panel">
+        <h2>Recent Runs</h2>
+        <div id="runs" class="run-list"></div>
+      </div>
+    </aside>
+
+    <section class="stack">
+      <div class="panel">
+        <h2>Visible Output</h2>
+        <pre id="spoken"></pre>
+      </div>
+      <details open>
+        <summary>Reasoning Trace</summary>
+        <pre id="reasoning"></pre>
+      </details>
+      <details open>
+        <summary>Parsed Operations</summary>
+        <pre id="ops"></pre>
+      </details>
+      <details>
+        <summary>Applied State</summary>
+        <pre id="state-out"></pre>
+      </details>
+      <details>
+        <summary>Run Record</summary>
+        <pre id="run-out"></pre>
+      </details>
+      <details>
+        <summary>Raw Provider Response</summary>
+        <pre id="raw"></pre>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_STATE = {
+      user: { displayName: "", stage: "mid" },
+      local: { provider: "opencode-go", model: "glm-5.1" },
+      session: { turnCount: 0, currentFocus: null, moveHistory: [] },
+      graph: { nodes: [], edges: [] },
+      transcript: [],
+      hypotheses: [],
+      experiments: [],
+      memory: []
+    };
+
+    const els = {
+      model: document.getElementById("model"),
+      maxTokens: document.getElementById("max-tokens"),
+      temperature: document.getElementById("temperature"),
+      message: document.getElementById("message"),
+      state: document.getElementById("state"),
+      status: document.getElementById("status"),
+      run: document.getElementById("run"),
+      resetState: document.getElementById("reset-state"),
+      refreshRuns: document.getElementById("refresh-runs"),
+      runs: document.getElementById("runs"),
+      spoken: document.getElementById("spoken"),
+      reasoning: document.getElementById("reasoning"),
+      ops: document.getElementById("ops"),
+      stateOut: document.getElementById("state-out"),
+      runOut: document.getElementById("run-out"),
+      raw: document.getElementById("raw")
+    };
+
+    boot();
+
+    function boot() {
+      const saved = localStorage.getItem("paar.workbench.state");
+      els.state.value = saved || JSON.stringify(DEFAULT_STATE, null, 2);
+      els.run.addEventListener("click", runTurn);
+      els.resetState.addEventListener("click", () => {
+        els.state.value = JSON.stringify(DEFAULT_STATE, null, 2);
+        localStorage.setItem("paar.workbench.state", els.state.value);
+      });
+      els.refreshRuns.addEventListener("click", refreshRuns);
+      els.state.addEventListener("change", () => localStorage.setItem("paar.workbench.state", els.state.value));
+      refreshRuns();
+    }
+
+    async function runTurn() {
+      setStatus("Running engine turn...");
+      els.run.disabled = true;
+      try {
+        const state = JSON.parse(els.state.value);
+        // interview (consume SSE, collect done payload)
+        const iRes = await fetch("/engine/interview", {
+          method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream" },
+          body: JSON.stringify({
+            model: els.model.value.trim(),
+            maxTokens: Number(els.maxTokens.value),
+            temperature: Number(els.temperature.value),
+            message: els.message.value, state, debug: true
+          })
+        });
+        const iText = await iRes.text();
+        let done = null;
+        for (const f of iText.split(/\r?\n\r?\n/)) {
+          const e = f.match(/^event:\s*(.+)$/m), d = f.match(/^data:\s*([\s\S]*)$/m);
+          if (e && d && e[1].trim() === "done") { try { done = JSON.parse(d[1]); } catch {} }
+        }
+        if (!iRes.ok || !done) throw new Error("interview failed");
+        let merged = { ...state, transcript: done.stateAfter.transcript,
+          session: { ...(state.session || {}), turnCount: done.stateAfter.session.turnCount } };
+        // scribe
+        const sRes = await fetch("/engine/scribe", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ model: els.model.value.trim(), exchange: { user: els.message.value, paar: done.text }, state: merged, debug: true })
+        });
+        const scribe = await sRes.json();
+        if (!sRes.ok) throw new Error(scribe.error || `HTTP ${sRes.status}`);
+        merged = { ...merged, graph: scribe.stateAfter.graph, hypotheses: scribe.stateAfter.hypotheses,
+          experiments: scribe.stateAfter.experiments, memory: scribe.stateAfter.memory,
+          session: { ...merged.session, currentFocus: scribe.stateAfter.session.currentFocus,
+                     moveHistory: scribe.stateAfter.session.moveHistory } };
+        renderRun({ parse: { spoken: done.text }, appliedOps: scribe.ops, rejectedOps: scribe.rejected, stateAfter: merged });
+        els.state.value = JSON.stringify(merged, null, 2);
+        localStorage.setItem("paar.workbench.state", els.state.value);
+        els.message.value = "";
+        setStatus("Turn complete", "ok");
+        await refreshRuns();
+      } catch (err) {
+        setStatus(err.message || String(err), "error");
+      } finally {
+        els.run.disabled = false;
+      }
+    }
+
+    async function refreshRuns() {
+      const response = await fetch("/engine/runs");
+      const data = await response.json();
+      els.runs.innerHTML = "";
+      for (const run of data.runs || []) {
+        const button = document.createElement("button");
+        button.className = "run-item";
+        button.type = "button";
+        const label = document.createElement("span");
+        label.textContent = `${run.ts || ""} ${run.model || ""}`;
+        const badge = document.createElement("b");
+        badge.className = "badge";
+        badge.textContent = run.error ? "error" : (run.parseErrors?.length ? "parse" : "ok");
+        button.append(label, badge);
+        button.addEventListener("click", () => loadRun(run.id));
+        els.runs.appendChild(button);
+      }
+      if (!els.runs.children.length) {
+        els.runs.innerHTML = '<div class="muted">No runs yet.</div>';
+      }
+    }
+
+    async function loadRun(id) {
+      setStatus(`Loading ${id}...`);
+      const response = await fetch(`/engine/runs/${encodeURIComponent(id)}`);
+      const run = await response.json();
+      renderRun(run);
+      if (run.stateAfter) {
+        els.state.value = JSON.stringify(run.stateAfter, null, 2);
+        localStorage.setItem("paar.workbench.state", els.state.value);
+      }
+      setStatus(`Loaded ${id}`, "ok");
+    }
+
+    function renderRun(run) {
+      els.spoken.textContent = run.parse?.spoken || "";
+      els.reasoning.textContent = run.reasoningText || "";
+      els.ops.textContent = JSON.stringify({
+        errors: run.parse?.errors || [],
+        ops: run.parse?.ops || [],
+        applied: run.appliedOps || [],
+        rejected: run.rejectedOps || []
+      }, null, 2);
+      els.stateOut.textContent = JSON.stringify(run.stateAfter || null, null, 2);
+      els.runOut.textContent = JSON.stringify(withoutHeavyRaw(run), null, 2);
+      els.raw.textContent = JSON.stringify(run.rawResponse || null, null, 2);
+    }
+
+    function withoutHeavyRaw(run) {
+      const copy = { ...run };
+      delete copy.rawResponse;
+      return copy;
+    }
+
+    function setStatus(text, tone) {
+      els.status.className = `status ${tone || ""}`;
+      els.status.textContent = text;
+    }
+  </script>
+</body>
+</html>

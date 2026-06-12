@@ -1,0 +1,6 @@
+node_modules/
+.superpowers/
+.claude/settings.local.json
+.paar-traces/
+.paar-runs/
+docs/*.docx

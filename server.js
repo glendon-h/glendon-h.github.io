@@ -361,7 +361,7 @@ async function handleInterview(req, res) {
         provider: provider.id, model, mode: "interview",
         request: redactEngineRequest(request),
         stateBefore, stateAfter, text
-      }, { persist }).catch(() => {});
+      }, { persist }).catch(err => console.warn("Interview run persist failed:", err.message));
     }
   };
 
@@ -414,7 +414,7 @@ async function handleScribe(req, res) {
       tick.scribe = scribeResult;
       tick.applied = applied.applied;
       tick.rejected = applied.rejected;
-      await persistTick(tick).catch(() => {});
+      await persistTick(tick).catch(err => console.warn("Scribe tick persist failed:", err.message));
     }
 
     return json(res, 200, {

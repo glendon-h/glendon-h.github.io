@@ -100,10 +100,21 @@ window.__paarLastReasoningTrace
 window.__paarReasoningTraces
 ```
 
-Server-side trace logging writes JSON files to `.paar-traces/` when either
-`PAAR_STREAM_REASONING=1` or `PAAR_LOG_REASONING=1` is set. The trace directory
-is gitignored. Set `PAAR_PROVIDER_DEBUG=1` to also warn on the server console
-when the provider returns no visible content.
+Server-side trace logging captures reasoning content to `.paar-traces/` when
+`PAAR_STREAM_REASONING=1` or `PAAR_LOG_REASONING=1` is set — these flags control
+whether reasoning *content* is captured, not whether run/tick files are written.
+The trace directory is gitignored. Set `PAAR_PROVIDER_DEBUG=1` to also warn on
+the server console when the provider returns no visible content.
+
+Prompt caching is automatic. The interviewer and Scribe send a stable, cacheable
+prompt prefix; on Anthropic this uses `cache_control`, and on OpenCode-proxied models
+that support it (e.g. GLM, DeepSeek) the stable prefix caches automatically. Cache hit
+counts are recorded as `usage.cachedInputTokens` in run/trace logs.
+
+Server-side run and trace logging is **off by default** — a normal session writes
+nothing to server disk. Enable it for development with `PAAR_TRACE=1`, or per request by
+sending `"debug": true` in the `/engine/turn` body. Traces are written to `.paar-runs/`
+and `.paar-traces/` (both gitignored).
 
 Engine workbench runs are saved as JSON in `.paar-runs/`. This directory is
 also gitignored because it can contain raw provider responses and user test

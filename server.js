@@ -345,13 +345,6 @@ async function handleInterview(req, res) {
   const finish = async (text) => {
     const stateAfter = JSON.parse(JSON.stringify(stateBefore));
     stateAfter.transcript.push({ role: "paar", content: text, raw: text, ts: Date.now() });
-    if (persist) {
-      await writeRun({
-        provider: provider.id, model, mode: "interview",
-        request: redactEngineRequest(request),
-        stateBefore, stateAfter, text
-      }, { persist }).catch(() => {});
-    }
     writeSSE(res, "done", {
       text,
       provider: provider.id,
@@ -359,6 +352,13 @@ async function handleInterview(req, res) {
       stateAfter: { transcript: stateAfter.transcript, session: { turnCount: stateAfter.session.turnCount } }
     });
     res.end();
+    if (persist) {
+      await writeRun({
+        provider: provider.id, model, mode: "interview",
+        request: redactEngineRequest(request),
+        stateBefore, stateAfter, text
+      }, { persist }).catch(() => {});
+    }
   };
 
   try {

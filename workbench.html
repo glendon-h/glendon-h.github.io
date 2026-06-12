@@ -284,7 +284,8 @@
             maxTokens: Number(els.maxTokens.value),
             temperature: Number(els.temperature.value),
             message: els.message.value,
-            state
+            state,
+            debug: true
           })
         });
         const run = await response.json();

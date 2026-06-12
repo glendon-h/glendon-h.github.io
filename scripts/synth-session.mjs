@@ -2,8 +2,9 @@
 //
 // Drives a role-play "subject" against the Paar engine, both through the
 // running local server (http://localhost:3000) so the session uses the
-// configured provider/key and auto-writes one .paar-traces/<ts>.tick.json per
-// turn. The subject only ever sees its own ageN.md brief plus the meta.json
+// configured provider/key. Each turn sends debug:true so traces are always
+// written to .paar-traces/ regardless of the server's PAAR_TRACE setting.
+// The subject only ever sees its own ageN.md brief plus the meta.json
 // guardrails — never the engine internals, the taxonomy, or any rubric.
 //
 // Usage (server must already be running with a provider key + PAAR_SCRIBE_ENABLED=1):
@@ -93,7 +94,7 @@ let state = {};
 const log = [];
 
 for (let i = 1; i <= TURNS; i++) {
-  const run = await post("/engine/turn", { message: msg, state });
+  const run = await post("/engine/turn", { message: msg, state, debug: true });
   const spoken = run.parse?.spoken || run.text || "";
   state = run.stateAfter;
   const s = opsSummary(run);

@@ -61,6 +61,10 @@ const server = http.createServer(async (req, res) => {
       return handleInterview(req, res);
     }
 
+    if (req.method === "POST" && url.pathname === "/engine/scribe") {
+      return handleScribe(req, res);
+    }
+
     if (req.method === "GET" && url.pathname === "/engine/runs") {
       return json(res, 200, { runs: await listRuns() });
     }
@@ -375,6 +379,63 @@ async function handleInterview(req, res) {
   } catch (err) {
     writeSSE(res, "error", { message: err.message || "Interviewer request failed", provider: provider.id });
     res.end();
+  }
+}
+
+async function handleScribe(req, res) {
+  let body;
+  try { body = JSON.parse(await readBody(req)); }
+  catch (err) { return json(res, 400, { error: err.message || "Invalid JSON body" }); }
+
+  const provider = resolveProvider();
+  if (!provider.configured) {
+    return json(res, 503, { error: `${provider.envKey} not set`, provider: provider.id });
+  }
+  const persist = TRACE_PERSIST || body.debug === true;
+  const stateBefore = normalizeState(body.state || {});
+  const exchange = {
+    user: String(body.exchange?.user || ""),
+    paar: String(body.exchange?.paar || "")
+  };
+
+  try {
+    const scribeModel = resolveModel({ role: "scribe", requestedModel: body.model || stateBefore.local?.model, provider });
+    const scribeView = deriveScribeView(stateBefore, exchange);
+    const scribeResult = await runScribe(scribeView, {
+      providerCall: (r) => provider.complete(r),
+      model: scribeModel
+    });
+    const applied = applyOpsToState(stateBefore, scribeResult.ops);
+    const stateAfter = applied.state;
+
+    if (persist) {
+      const tick = buildTick({ userMessage: exchange.user, state: stateBefore });
+      tick.paarText = exchange.paar;
+      tick.scribe = scribeResult;
+      tick.applied = applied.applied;
+      tick.rejected = applied.rejected;
+      await persistTick(tick).catch(() => {});
+    }
+
+    return json(res, 200, {
+      ops: applied.applied,
+      rejected: applied.rejected,
+      sessionComplete: scribeResult.sessionComplete === true,
+      usage: scribeResult.usage || null,
+      model: scribeResult.model || scribeModel,
+      stateAfter: {
+        graph: stateAfter.graph,
+        hypotheses: stateAfter.hypotheses,
+        experiments: stateAfter.experiments,
+        memory: stateAfter.memory,
+        session: {
+          currentFocus: stateAfter.session.currentFocus,
+          moveHistory: stateAfter.session.moveHistory
+        }
+      }
+    });
+  } catch (err) {
+    return json(res, Number(err.status || 502), { error: err.message || "Scribe request failed", provider: provider.id });
   }
 }
 

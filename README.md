@@ -6,6 +6,8 @@ skills, knowledge, work styles, interests, and contexts where they thrive.
 The app is local-server first:
 
 - Local mode: run the included Node server and keep provider keys out of browser storage.
+  The live browser runs on the server engine (the `interview` and `scribe` endpoints);
+  with no server detected, Paar runs a scripted client-side demo.
 - Demo mode: if no local server is detected, Paar uses the scripted demo.
 
 ## Project layout
@@ -13,7 +15,7 @@ The app is local-server first:
 - `index.html`, `js/`, `styles.css` — the browser app (interview UI, graph, artifacts)
 - `server.js` — local Node server: provider proxy, engine endpoints, static files
 - `providers/` — model providers (Anthropic via official SDK, OpenCode Go) behind one interface
-- `engine/` — the Paar engine: prompt building, op parsing/apply, taxonomy, moves, Scribe, tick orchestration
+- `engine/` — the Paar engine: prompt building, op apply, taxonomy, moves, Scribe, tick orchestration
 - `workbench.html` — engine development workbench (`/workbench.html`)
 - `tests/engine/` — engine test suite (`npm test`)
 - `profiles/` — synthetic interview subjects for evaluation runs
@@ -87,9 +89,10 @@ hidden `reasoning_content` and return no final visible text. The OpenCode Go
 path therefore uses at least 3000 output tokens by default. Override with
 `OPENCODE_GO_MIN_MAX_TOKENS`.
 
-Both providers stream visible output to the browser. Paar still waits for the
-completed turn before applying graph updates, because the `json-ops` block is
-parsed from the final response. With `PAAR_STREAM_REASONING=1`, reasoning is
+Both providers stream visible output to the browser. The interviewer reply
+streams and renders immediately; the graph is updated a beat later by the
+Scribe — the `/engine/scribe` call that runs after each interviewer turn —
+rather than by parsing the reply. With `PAAR_STREAM_REASONING=1`, reasoning is
 streamed to the UI as it arrives — OpenCode Go `reasoning_content` deltas, and
 Anthropic summarized adaptive-thinking deltas.
 
@@ -113,8 +116,8 @@ counts are recorded as `usage.cachedInputTokens` in run/trace logs.
 
 Server-side run and trace logging is **off by default** — a normal session writes
 nothing to server disk. Enable it for development with `PAAR_TRACE=1`, or per request by
-sending `"debug": true` in the `/engine/turn` body. Traces are written to `.paar-runs/`
-and `.paar-traces/` (both gitignored).
+sending `"debug": true` in the `/engine/interview` or `/engine/scribe` body.
+Traces are written to `.paar-runs/` and `.paar-traces/` (both gitignored).
 
 Engine workbench runs are saved as JSON in `.paar-runs/`. This directory is
 also gitignored because it can contain raw provider responses and user test
@@ -126,26 +129,25 @@ The local server exposes:
 - `GET /__paar_health`
 - `POST /v1/messages`
 - `POST /v1/messages?stream=1`
-- `POST /engine/turn`
+- `POST /engine/interview`
+- `POST /engine/scribe`
 - `GET /engine/runs`
 - `GET /engine/runs/:id`
 - static files from this repository
 
-## Scribe (experimental)
+## Scribe
 
-Paar can run a second model call after each turn — the Scribe — which emits
-structured tool calls (`upsert_node`, `add_edge`, `log_hypothesis`,
-`propose_experiment`, `note_memory`) into the graph instead of relying on the
-single-agent JSON-ops block. The Scribe is the first step of the multi-agent
-migration described in `docs/superpowers/specs/2026-05-14-paar-multi-agent-design.md`.
+The Scribe is the sole graph writer. After each interviewer turn, the browser
+(and the workbench and synth harness) calls `/engine/scribe`, which runs a
+second model call that emits structured tool calls — `upsert_node`, `add_edge`,
+`log_hypothesis`, `propose_experiment`, `note_memory`, and `note_turn` (which
+records the sobering move, current focus, and session-complete) — and applies
+them to the graph. The interviewer prompt is pure conversational voice; it no
+longer emits a json-ops block.
 
-Enable with:
+The Scribe runs asynchronously: the interviewer reply renders immediately and
+the graph fills in a beat later when the Scribe lands.
 
-```bash
-PAAR_SCRIBE_ENABLED=1 npm start
-```
-
-When enabled, each turn writes a `*.tick.json` file to `.paar-traces/`
-containing the legacy ops, the Scribe ops, the merge result (with divergence
-log), and the final applied/rejected ops. Use these to evaluate whether the
-Scribe is reliable enough to retire the legacy json-ops path.
+When persistence is enabled (`PAAR_TRACE=1` or `"debug": true`), each Scribe
+call writes a `*.tick.json` to `.paar-traces/` containing the Scribe ops and
+the applied/rejected ops.

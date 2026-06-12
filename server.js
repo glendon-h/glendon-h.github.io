@@ -1,7 +1,7 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { buildSystemPrompt, buildSystemBlocks } = require("./engine/prompt");
+const { buildSystemBlocks } = require("./engine/prompt");
 const { parseOps } = require("./engine/parse");
 const { normalizeState, toMessages } = require("./engine/state");
 const { applyOpsToState } = require("./engine/apply");

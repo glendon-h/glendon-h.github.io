@@ -1,7 +1,7 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { buildSystemPrompt } = require("./engine/prompt");
+const { buildSystemPrompt, buildSystemBlocks } = require("./engine/prompt");
 const { parseOps } = require("./engine/parse");
 const { normalizeState, toMessages } = require("./engine/state");
 const { applyOpsToState } = require("./engine/apply");
@@ -202,7 +202,7 @@ async function handleEngineTurn(req, res) {
     stateBefore.session.turnCount += 1;
   }
 
-  const system = buildSystemPrompt({ user: stateBefore.user, state: stateBefore });
+  const system = buildSystemBlocks({ user: stateBefore.user, state: stateBefore });
   const messages = toMessages(stateBefore.transcript);
   const role = "interviewer";
   const model = resolveModel({ role, requestedModel: body.model || stateBefore.local?.model, provider });

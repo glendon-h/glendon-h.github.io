@@ -103,7 +103,7 @@ const { buildScribeTools } = require("./schemas");
 
 async function runScribe(scribeView, { providerCall, model, maxTokens = 1500, temperature = 0.3 }) {
   const tools = buildScribeTools();
-  const system = buildScribeSystem();
+  const system = [{ text: buildScribeSystem(), cache: true }];
   const userPayload = buildScribeUserMessage(scribeView);
 
   const result = await providerCall({

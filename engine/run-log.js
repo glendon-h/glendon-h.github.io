@@ -3,11 +3,13 @@ const path = require("node:path");
 
 const RUN_DIR = path.join(__dirname, "..", ".paar-runs");
 
-async function writeRun(run) {
-  await fs.mkdir(RUN_DIR, { recursive: true });
+async function writeRun(run, { persist = true } = {}) {
   const id = run.id || `${new Date().toISOString().replace(/[:.]/g, "-")}-${Math.random().toString(16).slice(2, 8)}`;
   const full = { id, ts: new Date().toISOString(), ...run };
-  await fs.writeFile(path.join(RUN_DIR, `${id}.json`), JSON.stringify(full, null, 2));
+  if (persist) {
+    await fs.mkdir(RUN_DIR, { recursive: true });
+    await fs.writeFile(path.join(RUN_DIR, `${id}.json`), JSON.stringify(full, null, 2));
+  }
   return full;
 }
 

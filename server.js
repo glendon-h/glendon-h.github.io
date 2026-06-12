@@ -18,6 +18,7 @@ const STREAM_REASONING = process.env.PAAR_STREAM_REASONING === "1";
 const LOG_REASONING = process.env.PAAR_LOG_REASONING === "1" || STREAM_REASONING;
 const TRACE_DIR = path.join(ROOT, ".paar-traces");
 const SCRIBE_ENABLED = process.env.PAAR_SCRIBE_ENABLED === "1";
+const TRACE_PERSIST = process.env.PAAR_TRACE === "1";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -214,6 +215,8 @@ async function handleEngineTurn(req, res) {
     role
   };
 
+  const persist = TRACE_PERSIST || body.debug === true;
+
   if (!provider.configured) {
     const run = await writeRun({
       provider: provider.id,
@@ -222,7 +225,7 @@ async function handleEngineTurn(req, res) {
       stateBefore,
       stateAfter: stateBefore,
       error: `${provider.envKey} not set`
-    });
+    }, { persist });
     return json(res, 503, run);
   }
 
@@ -268,7 +271,9 @@ async function handleEngineTurn(req, res) {
     tick.merge = mergeResult;
     tick.applied = applied.applied;
     tick.rejected = applied.rejected;
-    await persistTick(tick).catch(err => console.warn("Tick persist failed:", err.message));
+    if (persist) {
+      await persistTick(tick).catch(err => console.warn("Tick persist failed:", err.message));
+    }
 
     const run = await writeRun({
       provider: provider.id,
@@ -284,7 +289,7 @@ async function handleEngineTurn(req, res) {
       parse,
       appliedOps: applied.applied,
       rejectedOps: applied.rejected
-    });
+    }, { persist });
     return json(res, 200, run);
   } catch (err) {
     const run = await writeRun({
@@ -295,7 +300,7 @@ async function handleEngineTurn(req, res) {
       stateAfter: stateBefore,
       error: err.message || "Engine turn failed",
       status: Number(err.status || 502)
-    });
+    }, { persist });
     return json(res, Number(err.status || 502), run);
   }
 }

@@ -96,3 +96,18 @@ test("unconfigured provider reports configured:false", () => {
   assert.equal(provider.id, "opencode-go");
   assert.equal(provider.envKey, "OPENCODE_GO_API_KEY");
 });
+
+test("complete: structured system blocks concatenate into one system message", async () => {
+  const capture = {};
+  const provider = createOpenCodeGoProvider({
+    env: { OPENCODE_GO_API_KEY: "k" },
+    fetchImpl: fakeFetch({ choices: [{ message: { content: "y" } }] }, capture)
+  });
+  await provider.complete({
+    model: "m",
+    system: [{ text: "STATIC", cache: true }, { text: "DYNAMIC" }],
+    messages: [{ role: "user", content: "hi" }],
+    maxTokens: 50
+  });
+  assert.deepEqual(capture.body.messages[0], { role: "system", content: "STATIC\n\nDYNAMIC" });
+});

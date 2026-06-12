@@ -242,9 +242,15 @@ function finishEmptyStream(sink, sawReasoning) {
   sink.onError({ message, status: 502 });
 }
 
+function flattenSystem(system) {
+  if (Array.isArray(system)) return system.map(b => b.text).join("\n\n");
+  return system ? String(system) : "";
+}
+
 function toOpenAIChatMessages(request) {
   const messages = [];
-  if (request.system) messages.push({ role: "system", content: request.system });
+  const sys = flattenSystem(request.system);
+  if (sys) messages.push({ role: "system", content: sys });
   for (const message of request.messages || []) {
     if (message.role !== "user" && message.role !== "assistant") continue;
     messages.push({ role: message.role, content: normalizeMessageContent(message.content) });
